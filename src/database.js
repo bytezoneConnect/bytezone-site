@@ -1,9 +1,65 @@
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const initSqlJs = require("sql.js");
 
-const databasePath = path.resolve(process.env.BYTEZONE_DATABASE_PATH || "./data/bytezone.sqlite");
-fs.mkdirSync(path.dirname(databasePath), { recursive: true, mode: 0o700 });
+const configuredDatabasePath = path.resolve(process.env.BYTEZONE_DATABASE_PATH || "./data/bytezone.sqlite");
+fs.mkdirSync(path.dirname(configuredDatabasePath), { recursive: true, mode: 0o700 });
+const canonicalDatabaseDirectory = fs.realpathSync(path.dirname(configuredDatabasePath));
+const canonicalConfiguredPath = path.join(canonicalDatabaseDirectory, path.basename(configuredDatabasePath));
+const databasePath = fs.existsSync(configuredDatabasePath)
+  ? fs.realpathSync(configuredDatabasePath)
+  : canonicalConfiguredPath;
+const writerLockPath = `${databasePath}.lock`;
+const writerLockToken = `${process.pid}:${crypto.randomUUID()}`;
+let writerLockDescriptor;
+
+try {
+  writerLockDescriptor = fs.openSync(writerLockPath, "wx", 0o600);
+  fs.writeFileSync(writerLockDescriptor, writerLockToken);
+  fs.fsyncSync(writerLockDescriptor);
+} catch (error) {
+  if (writerLockDescriptor !== undefined) {
+    fs.closeSync(writerLockDescriptor);
+    writerLockDescriptor = undefined;
+    fs.unlinkSync(writerLockPath);
+  }
+  if (error.code === "EEXIST") {
+    throw new Error("The database is already open by another process. Stop all writers before running maintenance.");
+  }
+  throw error;
+}
+
+function releaseWriterLock() {
+  if (writerLockDescriptor === undefined) return;
+  const descriptor = writerLockDescriptor;
+  writerLockDescriptor = undefined;
+  let releaseError;
+
+  try {
+    fs.closeSync(descriptor);
+  } catch (error) {
+    releaseError = error;
+  }
+
+  try {
+    const owner = fs.readFileSync(writerLockPath, "utf8");
+    if (owner === writerLockToken) fs.unlinkSync(writerLockPath);
+    else releaseError = new Error("Database writer lock ownership changed unexpectedly.");
+  } catch (error) {
+    if (error.code !== "ENOENT") releaseError = error;
+  }
+
+  if (releaseError) throw releaseError;
+}
+
+process.on("exit", () => {
+  try {
+    releaseWriterLock();
+  } catch (error) {
+    process.stderr.write(`Unable to release database writer lock: ${error.message}\n`);
+  }
+});
 
 let database;
 let transactionDepth = 0;
@@ -78,6 +134,17 @@ const db = {
   },
   async ready() {
     await ready;
+  },
+  async close() {
+    try {
+      await ready;
+      if (database) {
+        database.close();
+        database = null;
+      }
+    } finally {
+      releaseWriterLock();
+    }
   },
 };
 

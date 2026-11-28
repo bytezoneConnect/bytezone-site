@@ -11,6 +11,7 @@
     "dev": "node --watch server.js",
     "migrate": "node scripts/migrate.js",
     "create-user": "node scripts/create-user.js",
+    "reset-admin": "node scripts/reset-admin-password.js",
     "build:css": "tailwindcss -i ./src/input.css -o ./public/app.css --minify",
     "build": "npm run build:netlify",
     "prebuild:netlify": "npm run build:css",

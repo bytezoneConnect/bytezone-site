@@ -1,7 +1,42 @@
 require("dotenv").config();
 const { app } = require("./src/app");
-const { migrate } = require("./src/database");
+const { db, migrate } = require("./src/database");
 const { initializeVault } = require("./src/vault");
+
+function registerGracefulShutdown(server, database, signalSource = process, logger = console) {
+  let shutdownPromise;
+
+  const shutdown = (signal) => {
+    if (shutdownPromise) return shutdownPromise;
+
+    logger.log(`Received ${signal}; waiting for active HTTP requests to finish.`);
+    shutdownPromise = new Promise((resolve) => {
+      server.close((error) => {
+        if (error) {
+          logger.error("Unable to stop the HTTP server; keeping the database lock.", error);
+          signalSource.exitCode = 1;
+          resolve();
+          return;
+        }
+
+        Promise.resolve()
+          .then(() => database.close())
+          .then(() => logger.log("Database closed; shutdown complete."))
+          .catch((closeError) => {
+            logger.error("Unable to close the database cleanly.", closeError);
+            signalSource.exitCode = 1;
+          })
+          .finally(resolve);
+      });
+    });
+
+    return shutdownPromise;
+  };
+
+  signalSource.on("SIGTERM", () => { void shutdown("SIGTERM"); });
+  signalSource.on("SIGINT", () => { void shutdown("SIGINT"); });
+  return shutdown;
+}
 
 async function start() {
   if (process.env.NODE_ENV === "production") {
@@ -22,10 +57,17 @@ async function start() {
   await migrate();
   await initializeVault();
   const port = Number(process.env.PORT || 3000);
-  app.listen(port, () => console.log(`ByteZone operations server listening on port ${port}`));
+  const server = app.listen(port, () => {
+    console.log(`ByteZone operations server listening on port ${port}`);
+    registerGracefulShutdown(server, db);
+  });
 }
 
-start().catch((error) => {
-  console.error("ByteZone server failed to start:", error.message);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  start().catch((error) => {
+    console.error("ByteZone server failed to start:", error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { registerGracefulShutdown, start };

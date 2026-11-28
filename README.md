@@ -23,7 +23,7 @@ Requirements: Node.js 20 or newer and npm.
    The site is at `http://localhost:3000/`; the operations portal is at `http://localhost:3000/ops`.
 
    If you are previewing `index.html` using VS Code Live Server on port 5500, keep the Node server running as well. The portal menu link automatically opens the app server at port 3000; Live Server by itself cannot run the API or portal.
-3. Create the first admin or staff account in a terminal:
+3. Stop the local server before creating the first admin or staff account in a terminal, then restart it afterward:
 
    ```powershell
    npm run create-user
@@ -31,14 +31,14 @@ Requirements: Node.js 20 or newer and npm.
 
    Use the `admin` role for device pricing, inventory and reports, and takedown ticket management. Customer accounts can register from the portal.
 
-`npm start` builds the Tailwind stylesheet and runs pending migrations. `npm run build` (or `npm run build:netlify`) creates the static Netlify deployment output in `dist/`; `npm run build:css` only compiles the portal stylesheet. `VITE_API_URL` is not used: this is not a Vite app, and Netlify proxies `/api/*` to Railway using its server-side `BYTEZONE_BACKEND_URL` and `BYTEZONE_PROXY_SECRET` settings. To apply migrations separately, use `npm run migrate`. `npm test` runs the focused API/security tests.
+`npm start` builds the Tailwind stylesheet and runs pending migrations. `npm run build` (or `npm run build:netlify`) creates the static Netlify deployment output in `dist/`; `npm run build:css` only compiles the portal stylesheet. `VITE_API_URL` is not used: this is not a Vite app, and Netlify proxies `/api/*` to Railway using its server-side `BYTEZONE_BACKEND_URL` and `BYTEZONE_PROXY_SECRET` settings. To apply migrations separately, stop the app first and use `npm run migrate`. `npm test` runs the focused API/security tests.
 
 ## Security and operations
 
 - Customer profiles, rental customer snapshots, POS inquiries, takedown URL/details, and biometric templates use AES-256-GCM field encryption. Email lookup uses a keyed HMAC; passwords use scrypt hashes. Uploaded evidence is encrypted before it is written to `storage/vault/`; it is never served as a public static file.
 - `BYTEZONE_ENCRYPTION_KEY` must be a 64-character hexadecimal key. Configure it through a secret manager in production. Do not rotate or replace it without a tested re-encryption/backup plan.
 - Configure HTTPS in production and set `NODE_ENV=production` so session cookies are Secure. Store `data/` and `storage/` on restricted, encrypted disks and include them in protected backups.
-- The database currently uses a single-process, pure-WASM SQLite adapter for local/small-site use. Every write persists the SQLite image; do not run multiple server instances against the same file. For high-volume or multi-instance production, replace this adapter with a managed transactional database before launch.
+- The database currently uses a single-process, pure-WASM SQLite adapter for local/small-site use. A sidecar lock prevents app or CLI processes using this module and the same canonical database file from opening it simultaneously. Direct external SQLite writers are not coordinated. Every write persists the SQLite image; for high-volume or multi-instance production, replace this adapter with a managed transactional database before launch.
 - Money is integer MWK. Default rentals are Laptop 6,700 MWK/hour, Desktop PC 4,000 MWK/hour, Gaming PC 5,999 MWK/hour, and PS5 Gaming Console 15,000 MWK/day. Rental charges round up to a full billing interval with a one-interval minimum.
 - POS payment methods record staff-confirmed cash/mobile-money/card sales; no payment processor is connected. The MWK 4,900,899 package button records a payment inquiry, not a charge.
 - Removal requests require an HTTPS URL, written ownership explanation, and evidence file. Staff manually review and update statuses; the system does not automatically contact websites or guarantee removal.
@@ -69,7 +69,11 @@ Netlify serves the marketing site as static files; it cannot run `server.js` or 
    - `BYTEZONE_BACKEND_URL` set to the Railway HTTPS domain
    - `BYTEZONE_PROXY_SECRET` set to the exact same secret as the Railway service
    Deploy or trigger a new deploy so both the static build and function receive the configuration.
-4. Open `https://your-site.netlify.app/ops`. Netlify `/api/health` should return `{"status":"ok"}`. Sign in with `gomesshumba97@gmail.com` using Google to provision the primary admin account; the verified address is automatically assigned the admin role. Use `npm run create-user` in a Railway shell for any additional staff or admin accounts.
+4. Open `https://your-site.netlify.app/ops`. Netlify `/api/health` should return `{"status":"ok"}`. Sign in with `gomesshumba97@gmail.com` using Google to provision the primary admin account; the verified address is automatically assigned the admin role. Use `npm run create-user` in a Railway maintenance shell for any additional staff or admin accounts.
+
+To reset an existing administrator's password, run `npm run reset-admin` in a controlled Railway maintenance shell with the production environment and database volume attached at `/app/data`. Stop the application first; the command also acquires an exclusive database lock and refuses to run while another process using the shared database module has the database open. It requires `NODE_ENV=production`, `BYTEZONE_DATABASE_PATH=/app/data/bytezone.sqlite`, an existing SQLite database file that resolves to that exact path, and `BYTEZONE_EXPECTED_VOLUME_ID` set to the intended Railway volume ID. Create `/app/data/.bytezone-volume-id` on the verified volume with that same ID as its contents; the command checks that this is a regular file on the mounted volume and that its value matches the configured ID. The marker is operator-managed and does not independently prove Railway volume identity, so verify the attached volume in Railway before resetting. It updates only the matching administrator's password hash and does not create accounts. Other tools that bypass the database module are not coordinated by its lock.
+
+On Railway `SIGTERM` (and local `SIGINT`), the server stops accepting new requests, waits for the HTTP server's close callback, and only then closes the database and releases its lock. This drain has no application timeout and does not force-close active requests. Wait for the service to finish stopping before starting maintenance. If Railway forcibly terminates the process before graceful shutdown completes, the lock may remain; do not remove it until confirming the service and all database tools are stopped, then remove only that database's stale `.lock` file before restarting or rerunning a maintenance command. The normal application start command does not perform stale-lock cleanup.
 
 Google sign-in is available on the `/ops` login page using Google Identity Services. The app uses the ByteZone Client ID by default (or `GOOGLE_CLIENT_ID` if set), and verifies Google ID tokens on the backend; this flow does not require a client secret or OAuth redirect URI. In Google Cloud, configure the Web application OAuth client with `https://bytezoneconnectmw.netlify.app` as an authorized JavaScript origin. Set `BYTEZONE_PUBLIC_ORIGIN=https://bytezoneconnectmw.netlify.app` on Railway so the app can validate sign-in requests from the live site, then redeploy the service. Verified Google accounts are created as customers, except `gomesshumba97@gmail.com`, which is always the primary admin. The admin dashboard includes customer management, all rentals and sales, and removal-request review.
 

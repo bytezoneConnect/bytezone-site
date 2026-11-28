@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
+const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -15,6 +16,37 @@ process.env.NODE_ENV = "test";
 const { app, createUser } = require("../src/app");
 const { db, migrate } = require("../src/database");
 const { decryptJson, digest } = require("../src/security");
+const { registerGracefulShutdown } = require("../server");
+
+test("graceful shutdown waits for HTTP server closure before closing the database", async () => {
+  const signals = new EventEmitter();
+  let closeServer;
+  let serverCloseCalls = 0;
+  let databaseCloseCalls = 0;
+  const logger = { log() {}, error() {} };
+  const server = {
+    close(callback) {
+      serverCloseCalls += 1;
+      closeServer = callback;
+    },
+  };
+  const database = {
+    async close() {
+      databaseCloseCalls += 1;
+    },
+  };
+  const shutdown = registerGracefulShutdown(server, database, signals, logger);
+
+  signals.emit("SIGTERM");
+  signals.emit("SIGINT");
+  signals.emit("SIGTERM");
+  assert.equal(serverCloseCalls, 1);
+  assert.equal(databaseCloseCalls, 0);
+
+  closeServer();
+  await shutdown("SIGTERM");
+  assert.equal(databaseCloseCalls, 1);
+});
 
 test("authenticated rentals, encrypted ownership evidence, sales, and admin workflows", async (t) => {
   await migrate();
@@ -31,6 +63,7 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   await new Promise((resolve) => server.once("listening", resolve));
   t.after(async () => {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await db.close();
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   });
 
