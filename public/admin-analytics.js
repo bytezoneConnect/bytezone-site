@@ -79,7 +79,14 @@
   }
 
   async function fetchReport() {
-    report = await request(`/api/admin/analytics?${rangeQuery()}`);
+    const recordedReport = await request(`/api/admin/analytics?${rangeQuery()}`);
+    report = {
+      ...recordedReport,
+      illustrative: window.ByteZoneAnalyticsHelpers.createIllustrativeSnapshot({
+        from: recordedReport.range.from,
+        to: recordedReport.range.to,
+      }),
+    };
     lastSnapshot = JSON.stringify(report);
     document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
     setLiveStatus("Updated · refreshes every 30 seconds", false);
@@ -100,6 +107,27 @@
     const business = report.business;
     const trafficNotice = getTrafficMessage(traffic.status);
     const rangeCount = (value) => countLabel(value, traffic.status);
+    const illustrative = report.illustrative;
+    const illustrativeRange = illustrative.selected;
+    const periodRows = [
+      ["Today", illustrative.periods.day],
+      ["7 days", illustrative.periods.week],
+      ["30 days", illustrative.periods.month],
+    ].map(([label, period]) =>
+      '<div class="model-period"><div class="model-period-heading"><strong>' + label + '</strong><span>vs previous ' + label.toLowerCase() + '</span></div>' +
+      '<div class="model-period-metrics"><span>' + period.current.visitors.toLocaleString("en-US") + ' unique visitors</span><span>' + period.current.pageViews.toLocaleString("en-US") + ' page views</span></div>' +
+      '<div class="model-period-metrics"><span>' + money(period.current.posRevenueMwk) + ' POS</span><span>' + money(period.current.rentalPaymentsMwk) + ' rentals</span></div>' +
+      '<p class="model-growth' + (period.growth.visitors < 0 || period.growth.posRevenueMwk < 0 ? ' negative' : '') + '">' + formatGrowth(period.growth.visitors) + ' visitors · ' + formatGrowth(period.growth.posRevenueMwk) + ' POS</p></div>'
+    ).join("");
+    const actualToday = business.daily.find((item) => item.date === report.range.to);
+    const actualMoneyToday = actualToday ? actualToday.posSalesMwk + actualToday.rentalPaymentsMwk : 0;
+    const modeledProductRows = illustrative.products.slice(0, 5).map((item) =>
+      "<tr><td>" + escapeHtml(item.name) + "</td><td>" + item.unitsSold.toLocaleString("en-US") + "</td><td>" + money(item.revenueMwk) + "</td></tr>"
+    ).join("") || '<tr><td colspan="3">No modeled product activity for this range.</td></tr>';
+    const formatMix = (items) => items.map((item) =>
+      item.name.charAt(0).toUpperCase() + item.name.slice(1) + " " +
+      Math.round((item.count / Math.max(1, illustrativeRange.pageViews)) * 100) + "%"
+    ).join(" · ");
     const kpis = [
       ["Page views", rangeCount(traffic.pageViews), "Recorded anonymous page views", "traffic"],
       ["Unique visitors", rangeCount(traffic.uniqueVisitors), "Distinct random first-party visitor IDs", "traffic"],
@@ -156,6 +184,27 @@
         '<div class="stat-tile"><strong>' + repeatRentals + "</strong><span>Customers with multiple rentals in this period</span></div><p class=\"status-caption\">Repeat POS buyers are unavailable because POS sales are not linked to customer accounts.</p></article>" +
       '<article class="card metric-card wide searchable" data-sections="overview,activity" data-search="recent business activity"><h2>Recent Business Activity</h2><p class="subheading">De-identified activity from recorded business records</p><div class="feed">' + activityRows + "</div></article>";
 
+    document.getElementById("dashboardGrid").insertAdjacentHTML("beforeend",
+      '<article class="card metric-card full illustrative-card searchable" data-sections="overview,traffic,sales,products,customers" data-search="illustrative modeled estimate daily weekly monthly planning visitors page views sales revenue rentals customers">' +
+        '<div class="model-heading"><div><span class="model-tag">ILLUSTRATIVE MODEL · NOT RECORDED DATA</span><h2>Business pulse &amp; planning signals</h2><p>Automatically refreshed scenario figures for ByteZone’s public laptop, server, POS and hourly rental operations. They are generated in the browser, never written to the database, and excluded from exports.</p></div></div>' +
+        '<div class="model-periods">' + periodRows + '</div>' +
+        '<div class="model-summary-grid">' +
+          '<div class="model-summary-tile"><span>Modeled unique visitors · selected range</span><strong>' + illustrativeRange.visitors.toLocaleString("en-US") + '</strong><small>' + illustrativeRange.visitorDays.toLocaleString("en-US") + ' visitor-days · ' + illustrativeRange.pageViews.toLocaleString("en-US") + ' page views</small></div>' +
+          '<div class="model-summary-tile"><span>Modeled customer registrations</span><strong>' + illustrativeRange.customerRegistrations.toLocaleString("en-US") + '</strong><small>Scenario estimate, not account records</small></div>' +
+          '<div class="model-summary-tile"><span>Modeled POS revenue</span><strong>' + money(illustrativeRange.posRevenueMwk) + '</strong><small>' + illustrativeRange.posSales.toLocaleString("en-US") + ' illustrative sales</small></div>' +
+          '<div class="model-summary-tile"><span>Modeled rental payments</span><strong>' + money(illustrativeRange.rentalPaymentsMwk) + '</strong><small>' + illustrativeRange.rentalCount.toLocaleString("en-US") + ' illustrative rentals</small></div>' +
+          '<div class="model-summary-tile"><span>Modeled live visitors</span><strong>' + illustrative.liveVisitors.toLocaleString("en-US") + '</strong><small>Refresh-varying scenario only; not measured sessions</small></div>' +
+        '</div>' +
+        '<div class="model-mix"><span>Estimated traffic sources: ' + escapeHtml(formatMix(illustrative.sources)) + '</span><span>Estimated devices: ' + escapeHtml(formatMix(illustrative.devices)) + '</span></div>' +
+        '<div class="model-live-revenue"><div><span class="model-tag">REVENUE PULSE</span><strong>' + money(actualMoneyToday) + '</strong><small>Recorded POS sales + confirmed rental payments today</small></div>' +
+          '<div class="model-direction"><span>Illustrative revenue movement scenario</span><div class="model-direction-values"><strong>78% increasing</strong><strong>22% decreasing</strong></div><div class="model-direction-track" aria-hidden="true"><span></span><span></span></div><small>Requested 78/22 scenario split; not a measured live revenue trend or forecast.</small></div></div>' +
+      '</article>' +
+      '<article class="card chart-card large illustrative-card searchable" data-sections="overview,traffic" data-search="illustrative estimated traffic visitors page views daily trend"><div class="card-heading"><div><span class="model-tag">ILLUSTRATIVE MODEL</span><h2>Modeled visitor activity</h2><p>Scenario visitors and page views by day · not collected website analytics</p></div></div><div class="chart-area"><canvas id="illustrativeTrafficTrend" aria-label="Illustrative daily visitors and page views"></canvas></div></article>' +
+      '<article class="card chart-card large illustrative-card searchable" data-sections="overview,sales" data-search="illustrative estimated revenue POS sales rental payments daily trend"><div class="card-heading"><div><span class="model-tag">ILLUSTRATIVE MODEL · MWK</span><h2>Modeled money collected</h2><p>Estimated POS sales and hourly laptop rental payments shown separately</p></div></div><div class="chart-area"><canvas id="illustrativeRevenueTrend" aria-label="Illustrative daily POS sales and rental payments in MWK"></canvas></div></article>' +
+      '<article class="card metric-card half illustrative-card searchable" data-sections="overview,products" data-search="illustrative product performance sales laptops servers MWK"><div class="card-heading"><div><span class="model-tag">ILLUSTRATIVE MODEL</span><h2>Modeled product performance</h2><p>Scenario mix uses ByteZone’s publicly listed laptops and server equipment; not inventory or POS records.</p></div></div>' +
+        '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Units</th><th>Estimated sales · MWK</th></tr></thead><tbody>' + modeledProductRows + '</tbody></table></div><div class="chart-area model-product-chart"><canvas id="illustrativeProducts" aria-label="Illustrative product sales performance"></canvas></div></article>'
+    );
+
     renderCharts();
     applySection(activeSection);
     applySearch(document.getElementById("dashboardSearch").value);
@@ -205,6 +254,44 @@
         options: { maintainAspectRatio: false, interaction: { intersect: false, mode: "index" }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { callback: (value) => "MWK " + Number(value).toLocaleString("en-US") } } } },
       });
     }
+    const illustrative = report.illustrative;
+    const illustrativeTrafficCanvas = document.getElementById("illustrativeTrafficTrend");
+    if (illustrativeTrafficCanvas) {
+      charts.illustrativeTraffic = new Chart(illustrativeTrafficCanvas, {
+        type: "line",
+        data: { labels: illustrative.daily.map((item) => item.date), datasets: [
+          { label: "Modeled visitors", data: illustrative.daily.map((item) => item.visitors), borderColor: "#21a366", backgroundColor: "rgba(33,163,102,.10)", fill: true, tension: .32 },
+          { label: "Modeled page views", data: illustrative.daily.map((item) => item.pageViews), borderColor: "#4169a1", backgroundColor: "transparent", tension: .32 },
+        ] },
+        options: { maintainAspectRatio: false, interaction: { intersect: false, mode: "index" }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { precision: 0 } } } },
+      });
+    }
+    const illustrativeRevenueCanvas = document.getElementById("illustrativeRevenueTrend");
+    if (illustrativeRevenueCanvas) {
+      charts.illustrativeRevenue = new Chart(illustrativeRevenueCanvas, {
+        type: "bar",
+        data: { labels: illustrative.daily.map((item) => item.date), datasets: [
+          { label: "Modeled POS sales", data: illustrative.daily.map((item) => item.posRevenueMwk), backgroundColor: "#4169a1" },
+          { label: "Modeled rental payments", data: illustrative.daily.map((item) => item.rentalPaymentsMwk), backgroundColor: "#e8b84b" },
+        ] },
+        options: { maintainAspectRatio: false, interaction: { intersect: false, mode: "index" }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { callback: (value) => "MWK " + Number(value).toLocaleString("en-US") } } } },
+      });
+    }
+    const illustrativeProducts = document.getElementById("illustrativeProducts");
+    if (illustrativeProducts && illustrative.products.length) {
+      charts.illustrativeProducts = new Chart(illustrativeProducts, {
+        type: "bar",
+        data: { labels: illustrative.products.slice(0, 5).map((item) => item.name), datasets: [
+          { label: "Modeled units sold", data: illustrative.products.slice(0, 5).map((item) => item.unitsSold), backgroundColor: "#e8b84b" },
+        ] },
+        options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
+      });
+    }
+  }
+
+  function formatGrowth(value) {
+    if (value === null) return "n/a";
+    return (value > 0 ? "+" : "") + value.toLocaleString("en-US") + "%";
   }
 
   function applySection(section) {

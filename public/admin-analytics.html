@@ -153,6 +153,37 @@
     .status-dot { width: 9px; height: 9px; display: inline-block; border-radius: 50%; background: #21a366; box-shadow: 0 0 0 4px #e6f4ea; }
     .status-caption { color: #73716f; font-size: 11px; }
     .analytics-empty { min-height: 84px; display: flex; align-items: center; justify-content: center; padding: 18px; border: 1px dashed #d8d6d3; border-radius: 8px; color: #6f6d6b; font-size: 12px; line-height: 1.5; text-align: center; }
+    .illustrative-card { border-color: #dce5f1; background: linear-gradient(145deg,#fff,#fbfcff); }
+    .model-heading { margin-bottom: 15px; }
+    .model-heading h2 { margin: 8px 0 4px; color: #202127; font-size: 15px; }
+    .model-heading p { max-width: 900px; margin: 0; color: #666b75; font-size: 11px; line-height: 1.55; }
+    .model-tag { display: inline-flex; align-items: center; min-height: 19px; padding: 3px 7px; border-radius: 999px; background: #edf2fb; color: #315a9a; font-size: 9px; font-weight: 700; letter-spacing: .045em; }
+    .model-periods { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+    .model-period { min-width: 0; padding: 12px; border: 1px solid #e8ebf1; border-radius: 9px; background: rgba(255,255,255,.82); }
+    .model-period-heading,.model-period-metrics { display: flex; justify-content: space-between; gap: 8px; }
+    .model-period-heading strong { color: #202127; font-size: 12px; }
+    .model-period-heading span,.model-period-metrics,.model-growth { color: #777; font-size: 9px; }
+    .model-period-metrics { margin-top: 8px; color: #555b66; }
+    .model-period-metrics span:last-child { text-align: right; }
+    .model-growth { margin: 8px 0 0; color: #107c41; font-weight: 600; }
+    .model-growth.negative { color: #a4262c; }
+    .model-summary-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 10px; margin-top: 12px; }
+    .model-summary-tile { min-width: 0; padding: 11px; border-radius: 8px; background: #f5f7fb; }
+    .model-summary-tile span,.model-summary-tile small { display: block; color: #686d77; font-size: 9px; line-height: 1.4; }
+    .model-summary-tile strong { display: block; overflow: hidden; margin: 6px 0 4px; color: #18203a; font-size: clamp(14px,1.8vw,20px); text-overflow: ellipsis; white-space: nowrap; }
+    .model-mix { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 10px; color: #6b6f78; font-size: 9px; line-height: 1.5; }
+    .model-live-revenue { display: grid; grid-template-columns: minmax(180px,.8fr) minmax(260px,1.2fr); align-items: center; gap: 18px; margin-top: 13px; padding: 13px; border: 1px solid #f0e5c7; border-radius: 9px; background: #fffcf3; }
+    .model-live-revenue > div:first-child > strong,.model-live-revenue > div:first-child > small { display: block; }
+    .model-live-revenue > div:first-child > strong { margin: 7px 0 2px; color: #18203a; font-size: 21px; }
+    .model-live-revenue small { color: #777; font-size: 9px; line-height: 1.45; }
+    .model-direction > span { display: block; margin-bottom: 8px; color: #5e5a50; font-size: 10px; font-weight: 600; }
+    .model-direction-values { display: flex; justify-content: space-between; gap: 12px; color: #5e5a50; font-size: 10px; }
+    .model-direction-values strong:first-child { color: #107c41; }
+    .model-direction-values strong:last-child { color: #a4262c; }
+    .model-direction-track { display: flex; height: 7px; overflow: hidden; margin: 6px 0; border-radius: 99px; background: #fde7e9; }
+    .model-direction-track span:first-child { width: 78%; background: #21a366; }
+    .model-direction-track span:last-child { width: 22%; background: #d36a75; }
+    .model-product-chart { height: 165px; margin-top: 10px; }
     .cloud-usage { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 21px; }
     .cloud-item { padding: 12px 8px; border: 1px solid #efeeec; border-radius: 8px; text-align: center; }
     .cloud-item strong { display: block; color: #17213a; font-size: 18px; }
@@ -234,6 +265,9 @@
       .chart-card,.metric-card { padding: 15px; }
       .metric-card,.metric-card.wide { grid-column: 1 / -1; }
       .chart-area { height: 210px; }
+      .model-periods { grid-template-columns: 1fr; }
+      .model-summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .model-live-revenue { grid-template-columns: 1fr; gap: 12px; }
       .export-actions { width: 100%; }
       .export-button { flex: 1; justify-content: center; }
       .feed-row { grid-template-columns: 30px 1fr; }

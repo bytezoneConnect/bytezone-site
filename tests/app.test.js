@@ -451,6 +451,7 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   assert.equal((await call("/api/admin/dashboard")).response.status, 200);
   const trafficReport = await call(`/api/admin/analytics?from=${today}&to=${today}`);
   assert.equal(trafficReport.response.status, 200);
+  assert.equal(trafficReport.body.illustrative, undefined);
   assert.equal(trafficReport.body.traffic.status, "partial");
   assert.equal(trafficReport.body.traffic.pageViews, 4);
   assert.equal(trafficReport.body.traffic.uniqueVisitors, 2);
