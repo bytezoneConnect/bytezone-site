@@ -15,3 +15,4 @@ for (const file of ["operations.html", "operations.js", "admin-analytics.html"])
 
 fs.copyFileSync(path.join(root, "public", "app.css"), path.join(output, "app.css"));
 fs.cpSync(path.join(root, "images"), path.join(output, "images"), { recursive: true });
+fs.cpSync(path.join(root, "public", "images"), path.join(output, "images"), { recursive: true });
