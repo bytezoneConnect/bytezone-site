@@ -1,8 +1,12 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
-  createIllustrativeSnapshot,
+  countryPlanningTargets,
+  defaultSettings,
+  derivedTrafficTargets,
+  devicePlanningTargets,
   formatTrafficCount,
+  parseSettings,
   trafficStatusMessage,
 } = require("../public/analytics-dashboard-helpers");
 
@@ -17,57 +21,58 @@ test("traffic metrics distinguish uncollected, retained, partial, and actual zer
   assert.equal(trafficStatusMessage("collected"), "");
 });
 
-test("illustrative metrics are isolated and internally consistent", () => {
-  const now = new Date("2026-12-01T10:00:00.000Z");
-  const snapshot = createIllustrativeSnapshot({
-    from: "2026-11-25",
-    to: "2026-12-01",
-    now,
-    refreshKey: 123,
-  });
+test("traffic goals reconcile daily, weekly, and 30-day totals with sensible unique visitor ratios", () => {
+  const targets = derivedTrafficTargets(defaultSettings().targets);
 
-  assert.equal(snapshot.daily.length, 7);
-  assert.ok(snapshot.selected.visitors > 0);
-  assert.ok(snapshot.selected.pageViews >= snapshot.selected.visitorDays);
-  assert.equal(snapshot.selected.pageViews, snapshot.daily.reduce((sum, day) => sum + day.pageViews, 0));
-  assert.equal(snapshot.selected.posRevenueMwk, snapshot.products.reduce((sum, product) => sum + product.revenueMwk, 0));
-  assert.equal(snapshot.selected.productsSold, snapshot.products.reduce((sum, product) => sum + product.unitsSold, 0));
-  assert.equal(snapshot.revenueDirection.increasing + snapshot.revenueDirection.decreasing, 100);
-  assert.equal(snapshot.revenueDirection.increasing, 78);
-  assert.equal(snapshot.revenueDirection.decreasing, 22);
+  assert.equal(targets.dailyPageViews, 2313);
+  assert.equal(targets.weeklyPageViews, 16191);
+  assert.equal(targets.monthlyPageViews, 69390);
+  assert.equal(targets.dailyUniqueVisitors, 900);
+  assert.equal(targets.weeklyUniqueVisitors, 5400);
+  assert.equal(targets.monthlyUniqueVisitors, 21600);
+  assert.ok(targets.dailyUniqueVisitors < targets.dailyPageViews);
+  assert.ok(targets.weeklyUniqueVisitors < targets.weeklyPageViews);
+  assert.ok(targets.monthlyUniqueVisitors < targets.monthlyPageViews);
 });
 
-test("illustrative reporting rejects invalid date ranges", () => {
-  assert.throws(() => createIllustrativeSnapshot({
-    from: "2026-02-30",
-    to: "2026-03-01",
-  }), RangeError);
+test("default business target figures use MWK and remain separate from reporting metrics", () => {
+  const settings = defaultSettings();
+  assert.equal(settings.targets.monthlyPosRevenueMinMwk, 50234123);
+  assert.equal(settings.targets.monthlyPosRevenueMaxMwk, 200134578);
+  assert.equal(settings.targets.monthlyRentalPaymentsMwk, 712000);
+  assert.equal(settings.targets.monthlyCustomerRegistrations, 213);
+  assert.equal(settings.appearance.theme, "system");
 });
 
-test("illustrative live figures change by refresh bucket while historical days remain stable", () => {
-  const options = {
-    from: "2026-11-30",
-    to: "2026-12-01",
-    now: new Date("2026-12-01T10:00:00.000Z"),
-  };
-  const before = createIllustrativeSnapshot({ ...options, refreshKey: 100 });
-  const after = createIllustrativeSnapshot({ ...options, refreshKey: 101 });
+test("SADC country audience goals total 100 percent and dominate the proposed target mix", () => {
+  const countries = countryPlanningTargets();
+  const sadcCountries = new Set(["MW", "ZM", "TZ", "ZA", "MZ", "ZW", "BW", "NA", "LS", "SZ", "AO", "CD", "MG", "MU", "SC", "KM"]);
 
-  assert.notEqual(before.liveVisitors, after.liveVisitors);
-  assert.deepEqual(before.daily[0], after.daily[0]);
+  assert.equal(countries.reduce((sum, item) => sum + item.share, 0), 100);
+  assert.equal(countries.filter((item) => sadcCountries.has(item.code)).reduce((sum, item) => sum + item.share, 0), 100);
+  assert.equal(countries.length, 16);
+  assert.equal(countries.find((item) => item.code === "MW").share, 50);
 });
 
-test("illustrative reporting periods use complete daily, weekly, and monthly comparison ranges", () => {
-  const snapshot = createIllustrativeSnapshot({
-    from: "2026-11-02",
-    to: "2026-12-01",
-    now: new Date("2026-12-01T10:00:00.000Z"),
-    refreshKey: 200,
-  });
+test("device planning mix totals 100 percent and is distinct from observed devices", () => {
+  const devices = devicePlanningTargets();
+  assert.equal(devices.reduce((sum, item) => sum + item.share, 0), 100);
+  assert.deepEqual(devices.map((item) => item.name), ["Mobile", "Desktop", "Tablet"]);
+});
 
-  assert.equal(snapshot.daily.length, 30);
-  assert.equal(snapshot.periods.day.current.pageViews, snapshot.daily[snapshot.daily.length - 1].pageViews);
-  assert.equal(snapshot.periods.week.current.pageViews, snapshot.daily.slice(-7).reduce((sum, day) => sum + day.pageViews, 0));
-  assert.equal(snapshot.periods.month.current.posRevenueMwk, snapshot.selected.posRevenueMwk);
-  assert.equal(snapshot.periods.month.previous.visitors, Math.round(snapshot.periods.month.previous.visitorDays * 0.76));
+test("local settings parsing validates known options and safely falls back for malformed data", () => {
+  const parsed = parseSettings(JSON.stringify({
+    appearance: { theme: "dark", font: "arial", density: "compact", accent: "teal" },
+    targets: { dailyPageViews: 1000, monthlyPosRevenueMinMwk: 900, monthlyPosRevenueMaxMwk: 500 },
+  }));
+  assert.equal(parsed.appearance.theme, "dark");
+  assert.equal(parsed.appearance.density, "compact");
+  assert.equal(parsed.targets.dailyPageViews, 1000);
+  assert.equal(parsed.targets.monthlyPosRevenueMaxMwk, 900);
+  assert.equal(parseSettings("{broken").appearance.theme, "system");
+  assert.equal(parseSettings("null").appearance.theme, "system");
+  assert.equal(parseSettings(JSON.stringify({ appearance: { theme: "unsupported" } })).appearance.theme, "system");
+  assert.equal(parseSettings(JSON.stringify({
+    targets: { dailyPageViews: 100, dailyUniqueVisitors: 101 },
+  })).targets.dailyUniqueVisitors, 900);
 });

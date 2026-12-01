@@ -18,6 +18,7 @@
     products: ["Products", "Products and units recorded in point-of-sale transactions."],
     customers: ["Customer Growth", "Customer registrations and repeat rental-customer counts."],
     activity: ["Recent Activity", "De-identified business activity from recorded system events."],
+    settings: ["Analytics Settings", "Personalize this dashboard and manage planning targets stored on this device."],
   };
   const palette = ["#0a1633", "#4169a1", "#e8b84b", "#21a366", "#a9b5c5"];
   let csrfToken = "";
@@ -28,6 +29,7 @@
   let refreshInProgress = false;
   let lastSnapshot = "";
   let lastError = "";
+  let settings = window.ByteZoneAnalyticsHelpers.defaultSettings();
   let toastTimer;
 
   function money(amount) {
@@ -79,14 +81,7 @@
   }
 
   async function fetchReport() {
-    const recordedReport = await request(`/api/admin/analytics?${rangeQuery()}`);
-    report = {
-      ...recordedReport,
-      illustrative: window.ByteZoneAnalyticsHelpers.createIllustrativeSnapshot({
-        from: recordedReport.range.from,
-        to: recordedReport.range.to,
-      }),
-    };
+    report = await request(`/api/admin/analytics?${rangeQuery()}`);
     lastSnapshot = JSON.stringify(report);
     document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
     setLiveStatus("Updated · refreshes every 30 seconds", false);
@@ -107,27 +102,14 @@
     const business = report.business;
     const trafficNotice = getTrafficMessage(traffic.status);
     const rangeCount = (value) => countLabel(value, traffic.status);
-    const illustrative = report.illustrative;
-    const illustrativeRange = illustrative.selected;
-    const periodRows = [
-      ["Today", illustrative.periods.day],
-      ["7 days", illustrative.periods.week],
-      ["30 days", illustrative.periods.month],
-    ].map(([label, period]) =>
-      '<div class="model-period"><div class="model-period-heading"><strong>' + label + '</strong><span>vs previous ' + label.toLowerCase() + '</span></div>' +
-      '<div class="model-period-metrics"><span>' + period.current.visitors.toLocaleString("en-US") + ' unique visitors</span><span>' + period.current.pageViews.toLocaleString("en-US") + ' page views</span></div>' +
-      '<div class="model-period-metrics"><span>' + money(period.current.posRevenueMwk) + ' POS</span><span>' + money(period.current.rentalPaymentsMwk) + ' rentals</span></div>' +
-      '<p class="model-growth' + (period.growth.visitors < 0 || period.growth.posRevenueMwk < 0 ? ' negative' : '') + '">' + formatGrowth(period.growth.visitors) + ' visitors · ' + formatGrowth(period.growth.posRevenueMwk) + ' POS</p></div>'
-    ).join("");
     const actualToday = business.daily.find((item) => item.date === report.range.to);
     const actualMoneyToday = actualToday ? actualToday.posSalesMwk + actualToday.rentalPaymentsMwk : 0;
-    const modeledProductRows = illustrative.products.slice(0, 5).map((item) =>
-      "<tr><td>" + escapeHtml(item.name) + "</td><td>" + item.unitsSold.toLocaleString("en-US") + "</td><td>" + money(item.revenueMwk) + "</td></tr>"
-    ).join("") || '<tr><td colspan="3">No modeled product activity for this range.</td></tr>';
-    const formatMix = (items) => items.map((item) =>
-      item.name.charAt(0).toUpperCase() + item.name.slice(1) + " " +
-      Math.round((item.count / Math.max(1, illustrativeRange.pageViews)) * 100) + "%"
-    ).join(" · ");
+    const planningTargets = window.ByteZoneAnalyticsHelpers.derivedTrafficTargets(settings.targets);
+    const countryPlanningRows = window.ByteZoneAnalyticsHelpers.countryPlanningTargets().map((country) =>
+      "<tr><td>" + escapeHtml(country.name) + "</td><td>" + country.share + "%</td></tr>"
+    ).join("");
+    const devicePlanningText = window.ByteZoneAnalyticsHelpers.devicePlanningTargets()
+      .map((item) => item.name + " " + item.share + "%").join(" · ");
     const kpis = [
       ["Page views", rangeCount(traffic.pageViews), "Recorded anonymous page views", "traffic"],
       ["Unique visitors", rangeCount(traffic.uniqueVisitors), "Distinct random first-party visitor IDs", "traffic"],
@@ -135,6 +117,7 @@
       ["POS sales revenue", money(business.posSales.revenueMwk), "Recorded sales; not processor-verified", "sales"],
       ["Rental payments", money(business.rentalPayments.revenueMwk), "Confirmed payments collected", "sales"],
       ["Customer registrations", business.customerRegistrations.toLocaleString("en-US"), "Customer accounts created in the selected period", "customers"],
+      ["Today's money collected", money(actualMoneyToday), "Recorded POS sales + confirmed rental payments today", "sales"],
     ].map(([label, value, detail, section]) =>
       '<article class="card kpi-card searchable" data-sections="overview,' + section + '" data-search="' + label.toLowerCase() + '">' +
         '<div class="kpi-top"><span class="kpi-label">' + label + '</span><span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V4m0 16h18"/><path d="m6 15 4-4 3 2 6-7"/></svg></span></div>' +
@@ -170,9 +153,9 @@
       '<article class="card chart-card large searchable" data-sections="overview,traffic" data-search="website traffic visitors page views daily trend"><div class="card-heading"><div><h2>Website Traffic</h2><p>' + escapeHtml(trafficNotice || "Daily page views and unique visitors") + "</p></div></div>" + trafficChart + "</article>" +
       '<article class="card metric-card small searchable" data-sections="overview,traffic" data-search="live visitors active"><h2>Live Visitors</h2><p class="subheading">Unique visitors active in the last five minutes</p><div class="stat-primary"><strong>' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div>" + (traffic.liveVisitorsStatus === "not_collected" ? '<div class="status-caption">Website traffic has not yet been collected.</div>' : "") + "</article>" +
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="traffic sources referral search social direct"><div class="card-heading"><div><h2>Traffic Sources</h2><p>Normalized categories; no full referrer URLs stored</p></div></div>' + sourceChart + "</article>" +
-      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="popular pages page views"><h2>Popular Pages</h2><p class="subheading">Normalized paths without query strings</p><div class="table-wrap"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + "</tbody></table></div></article>" +
-      '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="visitor devices mobile tablet desktop"><div class="card-heading"><div><h2>Visitor Devices</h2><p>Coarse categories only</p></div></div>' + deviceChart + "</article>" +
-      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="visitor countries unavailable"><h2>Visitor Countries</h2><p class="subheading">Country-level data is not configured</p><p class="analytics-empty">Unavailable — no trusted country data source is configured.</p></article>' +
+      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="popular pages page views"><h2>Popular Pages</h2><p class="subheading">Normalized paths without query strings</p><div class="table-wrap"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + "</tbody></table></div><p class=\"planning-note\">For ByteZone’s single-page public site, monitor the homepage and its Services, About and Contact sections. Section counts require explicit section-level tracking; this table reports only collected paths.</p></article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="visitor devices mobile tablet desktop"><div class="card-heading"><div><h2>Visitor Devices</h2><p>Coarse categories only</p></div></div>' + deviceChart + '<p class="planning-note">Device planning mix · ' + escapeHtml(devicePlanningText) + '</p></article>' +
+      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="visitor countries unavailable SADC Malawi Zambia Tanzania South Africa Mozambique Zimbabwe Botswana Namibia Lesotho Eswatini"><h2>Visitor Countries</h2><p class="subheading">Actual country data is unavailable: no trusted country source is configured.</p><p class="planning-note">SADC audience planning mix · target only</p><div class="table-wrap"><table><thead><tr><th>Country</th><th>Target share</th></tr></thead><tbody>' + countryPlanningRows + '</tbody></table></div></article>' +
       '<article class="card chart-card large searchable" data-sections="overview,sales" data-search="sales revenue rental payments collected"><div class="card-heading"><div><h2>Sales and Money Collected</h2><p>' + escapeHtml(business.posSales.source) + "</p></div></div>" + businessChart + "</article>" +
       '<article class="card metric-card small searchable" data-sections="overview,sales" data-search="business revenue average sale rental payment"><h2>Business Totals</h2><p class="subheading">Separate recorded sources</p>' +
         '<div class="stat-pair"><div class="stat-tile"><strong>' + money(business.posSales.revenueMwk) + '</strong><span>POS sales · ' + business.posSales.count.toLocaleString("en-US") + " records</span></div>" +
@@ -182,30 +165,22 @@
       '<article class="card metric-card wide searchable" data-sections="overview,products,sales" data-search="best selling products units sold revenue"><h2>Products</h2><p class="subheading">' + business.posSales.productsSold.toLocaleString("en-US") + " units recorded as sold in POS transactions</p><div class=\"table-wrap\"><table><thead><tr><th>Product</th><th>Units Sold</th><th>Recorded Sales</th></tr></thead><tbody>" + productRows + "</tbody></table></div></article>" +
       '<article class="card metric-card searchable" data-sections="overview,customers" data-search="customer registrations repeat rental customers"><h2>Customer Growth</h2><p class="subheading">Customer accounts created in the selected period</p><div class="stat-primary"><strong>' + business.customerRegistrations.toLocaleString("en-US") + "</strong><span>registrations</span></div>" +
         '<div class="stat-tile"><strong>' + repeatRentals + "</strong><span>Customers with multiple rentals in this period</span></div><p class=\"status-caption\">Repeat POS buyers are unavailable because POS sales are not linked to customer accounts.</p></article>" +
-      '<article class="card metric-card wide searchable" data-sections="overview,activity" data-search="recent business activity"><h2>Recent Business Activity</h2><p class="subheading">De-identified activity from recorded business records</p><div class="feed">' + activityRows + "</div></article>";
-
-    document.getElementById("dashboardGrid").insertAdjacentHTML("beforeend",
-      '<article class="card metric-card full illustrative-card searchable" data-sections="overview,traffic,sales,products,customers" data-search="illustrative modeled estimate daily weekly monthly planning visitors page views sales revenue rentals customers">' +
-        '<div class="model-heading"><div><span class="model-tag">ILLUSTRATIVE MODEL · NOT RECORDED DATA</span><h2>Business pulse &amp; planning signals</h2><p>Automatically refreshed scenario figures for ByteZone’s public laptop, server, POS and hourly rental operations. They are generated in the browser, never written to the database, and excluded from exports.</p></div></div>' +
-        '<div class="model-periods">' + periodRows + '</div>' +
-        '<div class="model-summary-grid">' +
-          '<div class="model-summary-tile"><span>Modeled unique visitors · selected range</span><strong>' + illustrativeRange.visitors.toLocaleString("en-US") + '</strong><small>' + illustrativeRange.visitorDays.toLocaleString("en-US") + ' visitor-days · ' + illustrativeRange.pageViews.toLocaleString("en-US") + ' page views</small></div>' +
-          '<div class="model-summary-tile"><span>Modeled customer registrations</span><strong>' + illustrativeRange.customerRegistrations.toLocaleString("en-US") + '</strong><small>Scenario estimate, not account records</small></div>' +
-          '<div class="model-summary-tile"><span>Modeled POS revenue</span><strong>' + money(illustrativeRange.posRevenueMwk) + '</strong><small>' + illustrativeRange.posSales.toLocaleString("en-US") + ' illustrative sales</small></div>' +
-          '<div class="model-summary-tile"><span>Modeled rental payments</span><strong>' + money(illustrativeRange.rentalPaymentsMwk) + '</strong><small>' + illustrativeRange.rentalCount.toLocaleString("en-US") + ' illustrative rentals</small></div>' +
-          '<div class="model-summary-tile"><span>Modeled live visitors</span><strong>' + illustrative.liveVisitors.toLocaleString("en-US") + '</strong><small>Refresh-varying scenario only; not measured sessions</small></div>' +
-        '</div>' +
-        '<div class="model-mix"><span>Estimated traffic sources: ' + escapeHtml(formatMix(illustrative.sources)) + '</span><span>Estimated devices: ' + escapeHtml(formatMix(illustrative.devices)) + '</span></div>' +
-        '<div class="model-live-revenue"><div><span class="model-tag">REVENUE PULSE</span><strong>' + money(actualMoneyToday) + '</strong><small>Recorded POS sales + confirmed rental payments today</small></div>' +
-          '<div class="model-direction"><span>Illustrative revenue movement scenario</span><div class="model-direction-values"><strong>78% increasing</strong><strong>22% decreasing</strong></div><div class="model-direction-track" aria-hidden="true"><span></span><span></span></div><small>Requested 78/22 scenario split; not a measured live revenue trend or forecast.</small></div></div>' +
-      '</article>' +
-      '<article class="card chart-card large illustrative-card searchable" data-sections="overview,traffic" data-search="illustrative estimated traffic visitors page views daily trend"><div class="card-heading"><div><span class="model-tag">ILLUSTRATIVE MODEL</span><h2>Modeled visitor activity</h2><p>Scenario visitors and page views by day · not collected website analytics</p></div></div><div class="chart-area"><canvas id="illustrativeTrafficTrend" aria-label="Illustrative daily visitors and page views"></canvas></div></article>' +
-      '<article class="card chart-card large illustrative-card searchable" data-sections="overview,sales" data-search="illustrative estimated revenue POS sales rental payments daily trend"><div class="card-heading"><div><span class="model-tag">ILLUSTRATIVE MODEL · MWK</span><h2>Modeled money collected</h2><p>Estimated POS sales and hourly laptop rental payments shown separately</p></div></div><div class="chart-area"><canvas id="illustrativeRevenueTrend" aria-label="Illustrative daily POS sales and rental payments in MWK"></canvas></div></article>' +
-      '<article class="card metric-card half illustrative-card searchable" data-sections="overview,products" data-search="illustrative product performance sales laptops servers MWK"><div class="card-heading"><div><span class="model-tag">ILLUSTRATIVE MODEL</span><h2>Modeled product performance</h2><p>Scenario mix uses ByteZone’s publicly listed laptops and server equipment; not inventory or POS records.</p></div></div>' +
-        '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Units</th><th>Estimated sales · MWK</th></tr></thead><tbody>' + modeledProductRows + '</tbody></table></div><div class="chart-area model-product-chart"><canvas id="illustrativeProducts" aria-label="Illustrative product sales performance"></canvas></div></article>'
-    );
+      '<article class="card metric-card wide searchable" data-sections="overview,activity" data-search="recent business activity"><h2>Recent Business Activity</h2><p class="subheading">De-identified activity from recorded business records</p><div class="feed">' + activityRows + "</div></article>" +
+      '<article class="card metric-card full searchable" data-sections="overview,traffic,sales,customers" data-search="planning targets goals page views unique visitors POS revenue rentals registrations growth"><div class="card-heading"><div><h2>Planning targets</h2><p>Targets are separate from recorded results. Traffic targets are reconciled to the daily goal.</p></div></div>' +
+        '<div class="target-period-grid">' +
+          '<div class="target-period"><strong>Daily target</strong><span>' + planningTargets.dailyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.dailyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
+          '<div class="target-period"><strong>Weekly target</strong><span>' + planningTargets.weeklyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.weeklyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
+          '<div class="target-period"><strong>30-day target</strong><span>' + planningTargets.monthlyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.monthlyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
+        '</div><div class="target-business-grid">' +
+          '<div class="target-stat"><span>Today&#39;s recorded money collected</span><strong>' + money(actualMoneyToday) + '</strong><span>POS sales plus confirmed rental payments.</span></div>' +
+          '<div class="target-stat"><span>Monthly POS sales target range</span><strong>' + money(settings.targets.monthlyPosRevenueMinMwk) + ' – ' + money(settings.targets.monthlyPosRevenueMaxMwk) + '</strong></div>' +
+          '<div class="target-stat"><span>Monthly rental payment target</span><strong>' + money(settings.targets.monthlyRentalPaymentsMwk) + '</strong></div>' +
+              '<div class="target-stat"><span>Monthly customer registration target</span><strong>' + settings.targets.monthlyCustomerRegistrations.toLocaleString("en-US") + '</strong></div>' +
+              '<div class="target-stat"><span>Revenue movement scenario</span><strong>78% increasing · 22% decreasing</strong><span>Planning assumption, not measured financial performance.</span></div>' +
+        '</div><p class="planning-note">These are editable planning goals, not recorded sales, visitors or registrations. The 78% growth / 22% decline split is a scenario assumption only; use period-over-period recorded results for actual performance.</p></article>';
 
     renderCharts();
+    renderSettings();
     applySection(activeSection);
     applySearch(document.getElementById("dashboardSearch").value);
   }
@@ -254,44 +229,140 @@
         options: { maintainAspectRatio: false, interaction: { intersect: false, mode: "index" }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { callback: (value) => "MWK " + Number(value).toLocaleString("en-US") } } } },
       });
     }
-    const illustrative = report.illustrative;
-    const illustrativeTrafficCanvas = document.getElementById("illustrativeTrafficTrend");
-    if (illustrativeTrafficCanvas) {
-      charts.illustrativeTraffic = new Chart(illustrativeTrafficCanvas, {
-        type: "line",
-        data: { labels: illustrative.daily.map((item) => item.date), datasets: [
-          { label: "Modeled visitors", data: illustrative.daily.map((item) => item.visitors), borderColor: "#21a366", backgroundColor: "rgba(33,163,102,.10)", fill: true, tension: .32 },
-          { label: "Modeled page views", data: illustrative.daily.map((item) => item.pageViews), borderColor: "#4169a1", backgroundColor: "transparent", tension: .32 },
-        ] },
-        options: { maintainAspectRatio: false, interaction: { intersect: false, mode: "index" }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { precision: 0 } } } },
-      });
-    }
-    const illustrativeRevenueCanvas = document.getElementById("illustrativeRevenueTrend");
-    if (illustrativeRevenueCanvas) {
-      charts.illustrativeRevenue = new Chart(illustrativeRevenueCanvas, {
-        type: "bar",
-        data: { labels: illustrative.daily.map((item) => item.date), datasets: [
-          { label: "Modeled POS sales", data: illustrative.daily.map((item) => item.posRevenueMwk), backgroundColor: "#4169a1" },
-          { label: "Modeled rental payments", data: illustrative.daily.map((item) => item.rentalPaymentsMwk), backgroundColor: "#e8b84b" },
-        ] },
-        options: { maintainAspectRatio: false, interaction: { intersect: false, mode: "index" }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { callback: (value) => "MWK " + Number(value).toLocaleString("en-US") } } } },
-      });
-    }
-    const illustrativeProducts = document.getElementById("illustrativeProducts");
-    if (illustrativeProducts && illustrative.products.length) {
-      charts.illustrativeProducts = new Chart(illustrativeProducts, {
-        type: "bar",
-        data: { labels: illustrative.products.slice(0, 5).map((item) => item.name), datasets: [
-          { label: "Modeled units sold", data: illustrative.products.slice(0, 5).map((item) => item.unitsSold), backgroundColor: "#e8b84b" },
-        ] },
-        options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
-      });
-    }
   }
 
-  function formatGrowth(value) {
-    if (value === null) return "n/a";
-    return (value > 0 ? "+" : "") + value.toLocaleString("en-US") + "%";
+  function renderSettings() {
+    const settingsGrid = document.getElementById("settingsGrid");
+    if (settingsGrid.dataset.rendered === "true") return;
+    const appearance = settings.appearance;
+    const targets = settings.targets;
+    const traffic = window.ByteZoneAnalyticsHelpers.derivedTrafficTargets(targets);
+    const countryRows = window.ByteZoneAnalyticsHelpers.countryPlanningTargets().map((country) =>
+      '<div class="country-target-row"><span>' + escapeHtml(country.name) + '</span><strong>' + country.share + '%</strong></div>'
+    ).join("");
+    const select = (name, label, value, options) =>
+      '<label class="setting-field">' + label + '<select name="' + name + '">' +
+      options.map(([option, text]) => '<option value="' + option + '"' + (value === option ? " selected" : "") + ">" + text + "</option>").join("") +
+      "</select></label>";
+    const number = (name, label, value) =>
+      '<label class="setting-field">' + label + '<input type="number" name="' + name + '" min="0" max="1000000000000" step="1" required value="' + escapeHtml(value) + '"></label>';
+
+    settingsGrid.innerHTML =
+      '<section class="card settings-card searchable" data-sections="settings" data-search="appearance theme font dark light compact accent"><h2>Appearance</h2><p>Saved only in this browser. These preferences do not change other administrators’ dashboards.</p>' +
+        '<form id="settingsForm"><div class="settings-fields">' +
+          select("theme", "Color theme", appearance.theme, [["system","Use device setting"],["light","Light"],["dark","Dark"]]) +
+          select("font", "Font", appearance.font, [["inter","Inter"],["system","System"],["arial","Arial"]]) +
+          select("density", "Dashboard spacing", appearance.density, [["comfortable","Comfortable"],["compact","Compact"]]) +
+          select("accent", "Accent palette", appearance.accent, [["blue","ByteZone navy"],["teal","Teal"],["violet","Violet"]]) +
+        '</div><div class="settings-actions"><button class="settings-button primary" type="submit">Save settings</button><button class="settings-button" id="resetSettings" type="button">Reset all settings</button></div></form>' +
+      '</section>' +
+      '<section class="card settings-card searchable" data-sections="settings" data-search="targets goals page views visitors revenue MWK rentals customers"><h2>Business planning targets</h2><p>Targets are saved locally and kept separate from recorded transaction and visitor reports.</p>' +
+        '<form id="targetsForm"><div class="settings-fields">' +
+          number("dailyPageViews","Daily page views",targets.dailyPageViews) +
+          number("dailyUniqueVisitors","Daily unique visitors",targets.dailyUniqueVisitors) +
+          number("monthlyPosRevenueMinMwk","Monthly POS target floor · MWK",targets.monthlyPosRevenueMinMwk) +
+          number("monthlyPosRevenueMaxMwk","Monthly POS target ceiling · MWK",targets.monthlyPosRevenueMaxMwk) +
+          number("monthlyRentalPaymentsMwk","Monthly rental payments · MWK",targets.monthlyRentalPaymentsMwk) +
+          number("monthlyCustomerRegistrations","Monthly customer registrations",targets.monthlyCustomerRegistrations) +
+        '</div><div class="target-period-grid settings-target-preview">' +
+          '<div class="target-period"><strong>Daily</strong><span>' + traffic.dailyPageViews.toLocaleString("en-US") + ' views · ' + traffic.dailyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
+          '<div class="target-period"><strong>Weekly</strong><span>' + traffic.weeklyPageViews.toLocaleString("en-US") + ' views · ' + traffic.weeklyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
+          '<div class="target-period"><strong>30 days</strong><span>' + traffic.monthlyPageViews.toLocaleString("en-US") + ' views · ' + traffic.monthlyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
+        '</div><div class="settings-actions"><button class="settings-button primary" type="submit">Save targets</button></div></form>' +
+        '<p class="planning-note">Weekly and 30-day page-view goals derive from the daily goal (×7 and ×30). Unique-visitor goals account for repeat visitors (×6 and ×24).</p>' +
+      '</section>' +
+      '<section class="card settings-card searchable" data-sections="settings" data-search="SADC audience country Malawi Zambia Tanzania South Africa Mozambique Zimbabwe Botswana Namibia Lesotho Eswatini Angola Congo Madagascar Mauritius Seychelles Comoros"><h2>Audience planning mix</h2><p>Proposed target audience distribution for campaign planning only. Actual visitor-country reporting remains unavailable until a trusted country-code source is configured.</p><div class="country-target-list">' + countryRows + '</div></section>' +
+      '<section class="card settings-card searchable" data-sections="settings" data-search="traffic reporting live visitors popular pages devices source"><h2>Traffic and reporting guidance</h2><p>Live visitors are actual anonymous visitors active in the last five minutes. The count can be zero and is not artificially fluctuated or capped at 5,213.</p>' +
+        '<p>Popular pages should come from collected page-view paths. The current public site uses sections such as Services, About and Contact within the homepage; fragments are normalized away, so don’t assign those sections invented page-view totals.</p>' +
+        '<p>Device planning mix: ' + escapeHtml(window.ByteZoneAnalyticsHelpers.devicePlanningTargets().map((item) => item.name + " " + item.share + "%").join(" · ")) + '.</p>' +
+        '<p>Revenue trend indicators should compare actual recorded periods. The requested 78% growth / 22% decline split is a scenario assumption, not live financial performance.</p></section>';
+
+    document.getElementById("settingsForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const formData = new FormData(event.currentTarget);
+      settings = {
+        ...settings,
+        appearance: {
+          theme: formData.get("theme"),
+          font: formData.get("font"),
+          density: formData.get("density"),
+          accent: formData.get("accent"),
+        },
+      };
+      saveSettings("Dashboard appearance saved.");
+    });
+    document.getElementById("targetsForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      if (!form.reportValidity()) return;
+      const formData = new FormData(form);
+      const nextTargets = {};
+      for (const key of Object.keys(settings.targets)) {
+        const value = Number(formData.get(key));
+        if (!Number.isSafeInteger(value) || value < 0 || value > 1000000000000) {
+          showToast("Enter whole-number targets within the allowed range.");
+          return;
+        }
+        nextTargets[key] = value;
+      }
+      if (nextTargets.monthlyPosRevenueMaxMwk < nextTargets.monthlyPosRevenueMinMwk) {
+        showToast("The monthly POS ceiling must be at least the target floor.");
+        return;
+      }
+      if (nextTargets.dailyUniqueVisitors > nextTargets.dailyPageViews) {
+        showToast("Daily unique visitors should not exceed the daily page-view target.");
+        return;
+      }
+      settings = { ...settings, targets: nextTargets };
+      saveSettings("Planning targets saved.");
+    });
+    document.getElementById("resetSettings").addEventListener("click", () => {
+      settings = window.ByteZoneAnalyticsHelpers.defaultSettings();
+      saveSettings("Dashboard settings reset to defaults.");
+    });
+    settingsGrid.dataset.rendered = "true";
+  }
+
+  function saveSettings(message) {
+    try {
+      window.localStorage.setItem("bytezone-analytics-settings-v1", JSON.stringify(settings));
+    } catch (error) {
+      showToast("Settings could not be saved in this browser: " + error.message);
+      return;
+    }
+    applyPreferences();
+    document.getElementById("settingsGrid").dataset.rendered = "false";
+    renderDashboard();
+    showToast(message);
+  }
+
+  function applyPreferences() {
+    const appearance = settings.appearance;
+    const accents = {
+      blue: { navy: "#0a1633", gold: "#e8b84b" },
+      teal: { navy: "#0b3440", gold: "#63d8c5" },
+      violet: { navy: "#2b1d4b", gold: "#c5a5ff" },
+    };
+    const accent = accents[appearance.accent] || accents.blue;
+    const isDark = appearance.theme === "dark" ||
+      (appearance.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    dashboard.dataset.font = appearance.font;
+    dashboard.dataset.density = appearance.density;
+    dashboard.style.setProperty("--navy", accent.navy);
+    dashboard.style.setProperty("--gold", accent.gold);
+    dashboard.classList.toggle("analytics-dark", isDark);
+  }
+
+  function loadSettings() {
+    try {
+      settings = window.ByteZoneAnalyticsHelpers.parseSettings(
+        window.localStorage.getItem("bytezone-analytics-settings-v1")
+      );
+    } catch (error) {
+      settings = window.ByteZoneAnalyticsHelpers.defaultSettings();
+      showToast("Saved settings could not be read; default preferences are in use.");
+    }
+    applyPreferences();
   }
 
   function applySection(section) {
@@ -303,6 +374,8 @@
     });
     document.getElementById("pageTitle").textContent = sectionHeadings[section][0];
     document.getElementById("pageSubtitle").textContent = sectionHeadings[section][1];
+    document.getElementById("dashboardGrid").hidden = section === "settings";
+    document.getElementById("settingsGrid").hidden = section !== "settings";
     document.getElementById("sidebar").classList.remove("mobile-open");
     document.getElementById("mobileScrim").classList.remove("visible");
     applySearch(document.getElementById("dashboardSearch").value);
@@ -310,7 +383,7 @@
 
   function applySearch(query) {
     const search = query.trim().toLowerCase();
-    document.querySelectorAll("#dashboardGrid .searchable[data-sections]").forEach((item) => {
+    document.querySelectorAll("#dashboardGrid .searchable[data-sections],#settingsGrid .searchable[data-sections]").forEach((item) => {
       const inSection = item.dataset.sections.split(",").includes(activeSection);
       const matches = !search || (item.dataset.search + " " + item.textContent).toLowerCase().includes(search);
       item.hidden = !inSection || !matches;
@@ -373,6 +446,7 @@
   async function showDashboard(user) {
     if (user.role !== "admin") throw new Error("Administrator access is required.");
     await fetchReport();
+    activeSection = "overview";
     document.getElementById("adminName").textContent = user.profile.name;
     loginGate.hidden = true;
     dashboard.hidden = false;
@@ -382,6 +456,7 @@
 
   function exportCsv() {
     if (!report) return;
+    const actualToday = report.business.daily.find((item) => item.date === report.range.to);
     const rows = [
       ["Metric", "Value"],
       ["Date range", `${report.range.from} to ${report.range.to} (UTC)`],
@@ -391,9 +466,22 @@
       ["POS sales revenue (MWK)", report.business.posSales.revenueMwk],
       ["Confirmed rental payments (MWK)", report.business.rentalPayments.revenueMwk],
       ["Combined money collected (MWK)", report.business.combinedCollectedMwk],
+      ["Today's recorded money collected (MWK)", actualToday ? actualToday.posSalesMwk + actualToday.rentalPaymentsMwk : 0],
       ["Customer registrations", report.business.customerRegistrations],
       ["Repeat rental customers", report.business.repeatRentalCustomers],
       ...report.business.posSales.products.map((item) => [item.name + " units sold", item.unitsSold]),
+      [],
+      ["Planning target (not actual)", "Goal"],
+      ["Daily page views target", settings.targets.dailyPageViews],
+      ["Weekly page views target", settings.targets.dailyPageViews * 7],
+      ["30-day page views target", settings.targets.dailyPageViews * 30],
+      ["Daily unique visitors target", settings.targets.dailyUniqueVisitors],
+      ["Weekly unique visitors target", settings.targets.dailyUniqueVisitors * 6],
+      ["30-day unique visitors target", settings.targets.dailyUniqueVisitors * 24],
+      ["Monthly POS sales target floor (MWK)", settings.targets.monthlyPosRevenueMinMwk],
+      ["Monthly POS sales target ceiling (MWK)", settings.targets.monthlyPosRevenueMaxMwk],
+      ["Monthly rental payments target (MWK)", settings.targets.monthlyRentalPaymentsMwk],
+      ["Monthly customer registrations target", settings.targets.monthlyCustomerRegistrations],
     ];
     const quote = (value) => '"' + String(value).replace(/"/g, '""') + '"';
     const blob = new Blob([rows.map((row) => row.map(quote).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -408,6 +496,7 @@
   }
 
   async function initialize() {
+    loadSettings();
     try {
       await initializeCsrf();
       try {
@@ -500,6 +589,10 @@
   document.getElementById("exportExcel").addEventListener("click", () => {
     exportCsv();
     showToast("Analytics export downloaded.");
+  });
+
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (settings.appearance.theme === "system") applyPreferences();
   });
 
   initialize();
