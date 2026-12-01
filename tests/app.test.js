@@ -16,12 +16,14 @@ process.env.NODE_ENV = "test";
 const { app, createUser } = require("../src/app");
 const { db, migrate } = require("../src/database");
 const { decryptJson, digest } = require("../src/security");
+const { cleanupExpiredAnalytics, getAnalyticsReport, retentionDays } = require("../src/websiteAnalytics");
 const { registerGracefulShutdown } = require("../server");
 
 test("graceful shutdown waits for HTTP server closure before closing the database", async () => {
   const signals = new EventEmitter();
   let closeServer;
   let serverCloseCalls = 0;
+  let cleanupStopCalls = 0;
   let databaseCloseCalls = 0;
   const logger = { log() {}, error() {} };
   const server = {
@@ -35,7 +37,7 @@ test("graceful shutdown waits for HTTP server closure before closing the databas
       databaseCloseCalls += 1;
     },
   };
-  const shutdown = registerGracefulShutdown(server, database, signals, logger);
+  const shutdown = registerGracefulShutdown(server, database, signals, logger, () => { cleanupStopCalls += 1; });
 
   signals.emit("SIGTERM");
   signals.emit("SIGINT");
@@ -45,6 +47,7 @@ test("graceful shutdown waits for HTTP server closure before closing the databas
 
   closeServer();
   await shutdown("SIGTERM");
+  assert.equal(cleanupStopCalls, 1);
   assert.equal(databaseCloseCalls, 1);
 });
 
@@ -52,6 +55,18 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   await migrate();
   const publicInquiryMigration = db.prepare("SELECT name FROM schema_migrations WHERE name = ?").get("004_public_inquiries.sql");
   assert.ok(publicInquiryMigration);
+  assert.ok(db.prepare("SELECT name FROM schema_migrations WHERE name = ?").get("005_website_analytics.sql"));
+  const today = new Date().toISOString().slice(0, 10);
+  const initialAnalytics = getAnalyticsReport({ from: today, to: today });
+  assert.equal(initialAnalytics.traffic.status, "not_collected");
+  assert.equal(initialAnalytics.traffic.pageViews, 0);
+  assert.equal(initialAnalytics.traffic.uniqueVisitors, 0);
+  assert.equal(initialAnalytics.traffic.liveVisitorsStatus, "not_collected");
+  assert.equal(initialAnalytics.traffic.countries.status, "unavailable");
+  assert.deepEqual(
+    db.prepare("PRAGMA table_info(website_analytics_events)").all().map((column) => column.name),
+    ["event_id", "visitor_digest", "session_digest", "page_path", "source_category", "device_category", "country_code", "occurred_at"],
+  );
   assert.deepEqual(
     db.prepare("PRAGMA table_info(public_inquiries)").all().map((column) => column.name),
     ["id", "encrypted_details", "created_at"],
@@ -150,6 +165,56 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   assert.notEqual(invalidCsrfResponse.body.csrfToken, "invalid-cookie-value");
   assert.equal(cookies.get("bzcsrf"), invalidCsrfResponse.body.csrfToken);
   csrfToken = invalidCsrfResponse.body.csrfToken;
+
+  assert.equal((await call("/api/admin/analytics")).response.status, 401);
+  const visitorA = crypto.randomUUID();
+  const visitorB = crypto.randomUUID();
+  const sessionA = crypto.randomUUID();
+  const sessionB = crypto.randomUUID();
+  const trackedEvents = [
+    { type: "page_view", eventId: crypto.randomUUID(), visitorId: visitorA, sessionId: sessionA, path: "/", device: "desktop", referrerHost: "" },
+    { type: "page_view", eventId: crypto.randomUUID(), visitorId: visitorA, sessionId: sessionA, path: "/market", device: "mobile", referrerHost: "www.google.com" },
+    { type: "page_view", eventId: crypto.randomUUID(), visitorId: visitorB, sessionId: sessionB, path: "/", device: "tablet", referrerHost: "facebook.com" },
+    { type: "page_view", eventId: crypto.randomUUID(), visitorId: visitorB, sessionId: sessionB, path: "/customers/jane%40example.test/1234567", device: "tablet", referrerHost: "" },
+  ];
+  assert.equal((await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [trackedEvents[0]] },
+    requestOrigin: "https://bytezone.example",
+    csrfHeader: null,
+  })).response.status, 403);
+  const collectedEvents = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: trackedEvents },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.equal(collectedEvents.response.status, 202);
+  assert.deepEqual(collectedEvents.body, { accepted: 4, received: 4 });
+  const duplicateEvents = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [trackedEvents[0]] },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.deepEqual(duplicateEvents.body, { accepted: 0, received: 1 });
+  const invalidEvent = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [{ ...trackedEvents[0], path: "/market?private=value" }] },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.equal(invalidEvent.response.status, 400);
+  const invalidEventFields = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [{ ...trackedEvents[0], email: "private@example.test" }] },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.equal(invalidEventFields.response.status, 400);
+  const oversizedEvents = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [{ ...trackedEvents[0], path: `/${"a".repeat(9000)}` }] },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.equal(oversizedEvents.response.status, 413);
+  assert.equal((await call(`/api/admin/analytics?from=${today}&to=${today}`)).response.status, 401);
 
   const contactInquiry = {
     type: "Website contact request",
@@ -344,6 +409,7 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   csrfToken = clientIdOnlyLogin.body.csrfToken;
   assert.equal((await call("/api/customers")).response.status, 403);
   assert.equal((await call("/api/sales")).response.status, 403);
+  assert.equal((await call("/api/admin/analytics")).response.status, 403);
 
   await call("/api/auth/google/status");
   const missingGoogleCredential = await call("/api/auth/google/credential", { method: "POST" });
@@ -383,6 +449,31 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   assert.equal(primaryAdminLogin.body.user.role, "admin");
   assert.equal(db.prepare("SELECT role FROM users WHERE email_digest = ?").get(digest("gomesshumba97@gmail.com")).role, "admin");
   assert.equal((await call("/api/admin/dashboard")).response.status, 200);
+  const trafficReport = await call(`/api/admin/analytics?from=${today}&to=${today}`);
+  assert.equal(trafficReport.response.status, 200);
+  assert.equal(trafficReport.body.traffic.status, "partial");
+  assert.equal(trafficReport.body.traffic.pageViews, 4);
+  assert.equal(trafficReport.body.traffic.uniqueVisitors, 2);
+  assert.equal(trafficReport.body.traffic.liveVisitorsStatus, "collected");
+  assert.equal(trafficReport.body.traffic.daily[0].pageViews, 4);
+  assert.equal(trafficReport.body.traffic.daily[0].uniqueVisitors, 2);
+  assert.deepEqual(trafficReport.body.traffic.sources.map((row) => row.source).sort(), ["direct", "search", "social"]);
+  assert.deepEqual(trafficReport.body.traffic.devices.map((row) => row.device).sort(), ["desktop", "mobile", "tablet"]);
+  assert.deepEqual(trafficReport.body.traffic.countries.values, []);
+  assert.equal(JSON.stringify(trafficReport.body).includes(visitorA), false);
+  assert.equal(trafficReport.body.traffic.pages.some((page) => page.path === "/customers/:id/:id"), true);
+  assert.equal(JSON.stringify(trafficReport.body).includes("jane@example.test"), false);
+  const priorDay = new Date(`${today}T00:00:00.000Z`);
+  priorDay.setUTCDate(priorDay.getUTCDate() - 1);
+  const priorDayString = priorDay.toISOString().slice(0, 10);
+  const priorDayReport = await call(`/api/admin/analytics?from=${priorDayString}&to=${priorDayString}`);
+  assert.equal(priorDayReport.body.traffic.pageViews, 0);
+  assert.equal(priorDayReport.body.traffic.status, "not_collected");
+  const invalidRange = await call("/api/admin/analytics?from=2026-02-31&to=2026-03-01");
+  assert.equal(invalidRange.response.status, 400);
+  const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const futureRange = await call(`/api/admin/analytics?from=${futureDate}&to=${futureDate}`);
+  assert.equal(futureRange.response.status, 400);
   csrfToken = primaryAdminLogin.body.csrfToken;
   const customerList = await call("/api/customers");
   assert.ok(customerList.body.customers.some((customer) => customer.email === "customer@example.test"));
@@ -558,6 +649,39 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   assert.equal((await call("/api/rentals")).body.rentals.length, 2);
   assert.equal(dashboardStats.body.saleCount, 1);
   assert.equal(dashboardStats.body.salesTotalMwk, 3000);
+  const businessReport = await call(`/api/admin/analytics?from=${today}&to=${today}`);
+  assert.equal(businessReport.body.business.posSales.count, 1);
+  assert.equal(businessReport.body.business.posSales.revenueMwk, 3000);
+  assert.equal(businessReport.body.business.posSales.averageSaleMwk, 3000);
+  assert.equal(businessReport.body.business.posSales.productsSold, 2);
+  assert.equal(businessReport.body.business.rentalPayments.revenueMwk, 7700);
+  assert.equal(businessReport.body.business.combinedCollectedMwk, 10700);
+  assert.equal(businessReport.body.business.customerRegistrations, 1);
+  assert.equal(businessReport.body.business.repeatRentalCustomers, 1);
+  assert.equal(businessReport.body.activity.some((item) => item.title === "POS sales recorded"), true);
+  assert.equal(JSON.stringify(businessReport.body).includes("customer@example.test"), false);
+  await migrate();
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM sales").get().count, 1);
+
+  for (let index = 0; index < 56; index += 1) {
+    const duplicate = await call("/api/analytics/events", {
+      method: "POST",
+      body: { events: [trackedEvents[0]] },
+      requestOrigin: "https://bytezone.example",
+    });
+    assert.equal(duplicate.response.status, 202);
+    assert.equal(duplicate.body.accepted, 0);
+  }
+  const rateLimitedEvents = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [trackedEvents[0]] },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.equal(rateLimitedEvents.response.status, 429);
+  const futureRetentionCheck = new Date(Date.now() + (retentionDays + 1) * 24 * 60 * 60 * 1000);
+  assert.equal(cleanupExpiredAnalytics(futureRetentionCheck), 4);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM website_analytics_events").get().count, 0);
+  assert.ok(db.prepare("SELECT value FROM website_analytics_metadata WHERE key = 'collection_started_at'").get());
   const inventory = await call("/api/inventory");
   assert.equal(inventory.body.items[0].quantity, 1);
 

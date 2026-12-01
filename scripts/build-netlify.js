@@ -9,7 +9,7 @@ for (const file of ["index.html", "sitemap.xml", "googlea569bbac5b256e52.html"])
   fs.copyFileSync(path.join(root, file), path.join(output, file));
 }
 
-for (const file of ["operations.html", "operations.js", "admin-analytics.html", "seasonal.css", "seasonal.js"]) {
+for (const file of ["operations.html", "operations.js", "admin-analytics.html", "admin-analytics.js", "analytics-dashboard-helpers.js", "seasonal.css", "seasonal.js", "website-analytics.css", "website-analytics.js"]) {
   fs.copyFileSync(path.join(root, "public", file), path.join(output, file));
 }
 

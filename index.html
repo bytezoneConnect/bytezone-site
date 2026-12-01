@@ -19,10 +19,18 @@
         stylesheet.rel = "stylesheet";
         stylesheet.href = `${assetBase}seasonal.css`;
         document.head.appendChild(stylesheet);
+        const analyticsStylesheet = document.createElement("link");
+        analyticsStylesheet.rel = "stylesheet";
+        analyticsStylesheet.href = `${assetBase}website-analytics.css`;
+        document.head.appendChild(analyticsStylesheet);
         const manager = document.createElement("script");
         manager.src = `${assetBase}seasonal.js`;
         manager.async = true;
         document.head.appendChild(manager);
+        const analytics = document.createElement("script");
+        analytics.src = `${assetBase}website-analytics.js`;
+        analytics.async = true;
+        document.head.appendChild(analytics);
       })();
     </script>
 

@@ -1,0 +1,67 @@
+.website-analytics-consent {
+  position: fixed;
+  z-index: 10001;
+  right: 24px;
+  bottom: 24px;
+  width: min(440px, calc(100vw - 48px));
+  padding: 18px;
+  border: 1px solid rgba(109, 228, 202, .32);
+  border-radius: 14px;
+  background: #0b1b25;
+  color: #f1f5f9;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .35);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+.website-analytics-consent[hidden] {
+  display: none;
+}
+
+.website-analytics-consent p {
+  margin: 0 0 14px;
+  color: #cfdbdf;
+}
+
+.website-analytics-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.website-analytics-consent button,
+.website-analytics-preferences {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 7px;
+  background: transparent;
+  color: #f1f5f9;
+  font: 600 12px/1.2 system-ui, sans-serif;
+}
+
+.website-analytics-consent button[data-choice="accept"] {
+  border-color: #6de4ca;
+  background: #6de4ca;
+  color: #07111c;
+}
+
+.website-analytics-preferences {
+  display: inline-block;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.website-analytics-consent button:focus-visible,
+.website-analytics-preferences:focus-visible {
+  outline: 3px solid #f4c95d;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .website-analytics-consent {
+    right: 12px;
+    bottom: 86px;
+    left: 12px;
+    width: auto;
+  }
+}

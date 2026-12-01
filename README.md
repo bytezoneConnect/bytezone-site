@@ -43,6 +43,15 @@ Requirements: Node.js 20 or newer and npm.
 - POS payment methods record staff-confirmed cash/mobile-money/card sales; no payment processor is connected. The MWK 4,900,899 package button records a payment inquiry, not a charge.
 - Removal requests require an HTTPS URL, written ownership explanation, and evidence file. Staff manually review and update statuses; the system does not automatically contact websites or guarantee removal.
 
+## Website and business analytics
+
+- Public website analytics is opt-in. The notice is shown on the public homepage; visitors can change their choice from its footer privacy settings. The tracker honors Global Privacy Control and Do Not Track, excludes Analytics and operations pages, and sends only page-view events with a normalized path, coarse device category, and referrer category.
+- Random first-party visitor and session UUIDs are generated only after consent. The server stores keyed HMAC digests, not the raw IDs, IP addresses, full user-agent strings, customer identifiers, or referrer URLs/query strings. Country reporting remains unavailable until a trusted country source is configured.
+- The public `POST /api/analytics/events` collector is write-only, CSRF/origin checked, limited to 60 requests per 15 minutes per client IP, and accepts at most 20 small page-view events per batch. Duplicate event IDs are ignored. All report reads use `GET /api/admin/analytics` and require administrator authentication; that endpoint returns aggregates and de-identified activity only.
+- Migration `005_website_analytics.sql` adds the event table, collection-start metadata, and reporting indexes without changing existing business tables. Event data is retained for 90 days by default; `BYTEZONE_ANALYTICS_RETENTION_DAYS` can be set from 1 to 730 days. Cleanup runs hourly and on server startup. No historical visitor data is backfilled.
+- Dashboard date filters use UTC calendar days. POS revenue is sourced from recorded sales and is not independently processor-verified. Rental payments are reported separately from POS sales; their combined total is explicitly labeled as money collected. Repeat rental customers are calculated from rental records; repeat POS buyers are unavailable because POS sales have no customer link.
+- The SQL.js adapter still exports the database image on each committed write. Collector batches are inserted in one transaction, but this design and its in-memory rate limiter are intended for the existing single-process, low-volume deployment; monitor storage and write load, and move to a managed transactional database before traffic requires multiple backend instances.
+
 ## Fingerprint scanner bridge
 
 No DigitalPersona or SecuGen vendor SDK is included. Install and secure a local bridge using the scanner manufacturer's licensed SDK, then set `BYTEZONE_SCANNER_URL` and `BYTEZONE_SCANNER_TOKEN`. The bridge contract is:

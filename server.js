@@ -2,8 +2,9 @@ require("dotenv").config();
 const { app } = require("./src/app");
 const { db, migrate } = require("./src/database");
 const { initializeVault } = require("./src/vault");
+const { startRetentionCleanup } = require("./src/websiteAnalytics");
 
-function registerGracefulShutdown(server, database, signalSource = process, logger = console) {
+function registerGracefulShutdown(server, database, signalSource = process, logger = console, beforeDatabaseClose = () => {}) {
   let shutdownPromise;
 
   const shutdown = (signal) => {
@@ -20,6 +21,7 @@ function registerGracefulShutdown(server, database, signalSource = process, logg
         }
 
         Promise.resolve()
+          .then(() => beforeDatabaseClose())
           .then(() => database.close())
           .then(() => logger.log("Database closed; shutdown complete."))
           .catch((closeError) => {
@@ -59,7 +61,8 @@ async function start() {
   const port = Number(process.env.PORT || 3000);
   const server = app.listen(port, () => {
     console.log(`ByteZone operations server listening on port ${port}`);
-    registerGracefulShutdown(server, db);
+    const stopRetentionCleanup = startRetentionCleanup();
+    registerGracefulShutdown(server, db, process, console, stopRetentionCleanup);
   });
 }
 

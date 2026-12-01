@@ -6,6 +6,7 @@ const multer = require("multer");
 const rateLimit = require("express-rate-limit");
 const path = require("node:path");
 const { db } = require("./database");
+const { getAnalyticsReport, recordEvents } = require("./websiteAnalytics");
 const {
   decryptJson,
   digest,
@@ -35,6 +36,7 @@ const primaryAdminEmail = "gomesshumba97@gmail.com";
 app.disable("x-powered-by");
 app.set("trust proxy", process.env.NODE_ENV === "production" ? 1 : false);
 app.use(require("helmet")({ contentSecurityPolicy: false }));
+app.use("/api/analytics/events", express.json({ limit: "8kb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use((req, res, next) => {
@@ -373,6 +375,13 @@ const publicInquiryLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many enquiries. Please try again later." },
 });
+const websiteAnalyticsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many analytics events. Try again later." },
+});
 
 app.get("/api/csrf", (req, res) => {
   const token = isValidCsrfToken(req.cookies.bzcsrf)
@@ -565,6 +574,14 @@ app.get("/api/admin/dashboard", requireAuth, requireRoles("admin"), (req, res) =
     WHERE status IN ('Submitted', 'Approved', 'DMCA Sent', 'In Review')
   `).get().count;
   res.json({ customers, activeRentals, saleCount: sales.count, salesTotalMwk: sales.total_mwk, openTickets });
+});
+
+app.post("/api/analytics/events", websiteAnalyticsLimiter, (req, res) => {
+  res.status(202).json(recordEvents(req.body));
+});
+
+app.get("/api/admin/analytics", requireAuth, requireRoles("admin"), (req, res) => {
+  res.json(getAnalyticsReport(req.query));
 });
 
 app.get("/api/customers", requireAuth, requireRoles("admin"), (req, res) => {
