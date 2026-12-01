@@ -38,7 +38,6 @@
     .login-screen::before { width: 580px; height: 580px; right: -210px; top: -190px; }
     .login-screen::after { width: 420px; height: 420px; right: -130px; top: -110px; }
     .login-card { z-index: 1; width: min(100%,460px); padding: 42px; border: 1px solid rgba(255,255,255,.68); border-radius: 18px; background: rgba(255,255,255,.97); box-shadow: 0 28px 90px rgba(0,0,0,.32); }
-    .brand-mark { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 13px; background: var(--gold); color: var(--navy); font-size: 15px; font-weight: 800; letter-spacing: -.06em; box-shadow: 0 8px 18px rgba(232,184,75,.22); }
     .login-card .login-brand-image { display: block; width: 210px; max-width: 100%; height: 140px; margin: 0 0 28px; object-fit: contain; object-position: left center; }
     .login-card h1 { margin: 0; color: var(--navy); font-size: clamp(24px,5vw,30px); letter-spacing: -.035em; line-height: 1.2; }
     .login-subtitle { margin: 10px 0 30px; color: var(--muted); font-size: 14px; }
@@ -55,7 +54,7 @@
     .dashboard-shell { min-height: 100vh; display: flex; }
     .sidebar { position: fixed; z-index: 12; inset: 0 auto 0 0; width: 248px; display: flex; flex-direction: column; padding: 20px 14px 16px; background: var(--navy); color: white; transition: width .22s,transform .22s; }
     .sidebar-brand { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 8px; overflow: hidden; white-space: nowrap; }
-    .sidebar-brand .brand-mark { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 10px; font-size: 12px; }
+    .sidebar-brand-image { display: block; width: 54px; height: 36px; flex: 0 0 54px; object-fit: contain; object-position: center; }
     .brand-name { font-size: 14px; font-weight: 700; }
     .brand-caption { display: block; margin-top: 3px; color: #b6c1d5; font-size: 10px; letter-spacing: .04em; }
     .side-label { margin: 34px 11px 11px; color: #8e9bb5; font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
@@ -272,7 +271,7 @@
     <div class="mobile-scrim" id="mobileScrim"></div>
     <aside class="sidebar" id="sidebar" aria-label="Dashboard navigation">
       <div class="sidebar-brand">
-        <div class="brand-mark" aria-hidden="true">BZ</div>
+        <img class="sidebar-brand-image" src="/images/Image%201.png" alt="ByteZoneConnect">
         <div class="brand-copy"><span class="brand-name">ByteZoneConnect</span><span class="brand-caption">ANALYTICS CENTER</span></div>
       </div>
       <p class="side-label">Workspace</p>
