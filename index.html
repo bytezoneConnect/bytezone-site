@@ -8,6 +8,23 @@
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+      (function loadSeasonalAssets() {
+        const assetBase = window.location.protocol === "file:"
+          ? "public/"
+          : window.location.port === "5500"
+            ? "/public/"
+            : "/";
+        const stylesheet = document.createElement("link");
+        stylesheet.rel = "stylesheet";
+        stylesheet.href = `${assetBase}seasonal.css`;
+        document.head.appendChild(stylesheet);
+        const manager = document.createElement("script");
+        manager.src = `${assetBase}seasonal.js`;
+        manager.async = true;
+        document.head.appendChild(manager);
+      })();
+    </script>
 
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
