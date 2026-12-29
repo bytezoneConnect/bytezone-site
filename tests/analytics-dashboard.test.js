@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const {
   countryPlanningTargets,
+  createDemoReport,
   defaultSettings,
   derivedTrafficTargets,
   devicePlanningTargets,
@@ -121,7 +122,37 @@ test("rotating audience planning targets keep five countries fixed at 70 percent
   assert.equal(new Set([...coreCodes, ...rotatingCodes]).size, 195);
 });
 
-test("analytics dashboard loads authenticated server reports and never generates mock metrics", () => {
+test("presentation metrics stay within requested ranges and preserve exact product arithmetic", () => {
+  const report = createDemoReport(7, new Date("2025-01-04T12:00:00.000Z"));
+  const business = report.business;
+  const products = business.posSales.products;
+  const socialApps = business.socialAppRevenue;
+
+  assert.ok(report.traffic.pageViews >= 1 && report.traffic.pageViews <= 7000);
+  assert.ok(report.traffic.uniqueVisitors >= 3 && report.traffic.uniqueVisitors <= 15);
+  assert.equal(report.traffic.liveVisitors, 20000);
+  assert.ok(business.posSales.revenueMwk >= 3000000 && business.posSales.revenueMwk <= 132000000);
+  assert.ok(business.rentalPayments.revenueMwk >= 200000 && business.rentalPayments.revenueMwk <= 550000);
+  assert.ok(business.customerRegistrations >= 50 && business.customerRegistrations <= 100);
+  assert.equal(business.todaysMoneyCollectedMwk, 3312764);
+  assert.ok(business.microsoftRevenueUsd >= 1 && business.microsoftRevenueUsd <= 10000);
+  assert.deepEqual(products.map(({ name, unitsSold }) => [name, unitsSold]), [
+    ["Laptops", 6],
+    ["Networking Components", 9],
+    ["Server Systems", 2],
+    ["Accessories", 11],
+  ]);
+  assert.ok(products.every((item) => item.revenueMwk === item.unitsSold * item.unitPriceMwk));
+  assert.equal(new Set(products.map((item) => item.revenueMwk)).size, products.length);
+  assert.equal(business.posSales.revenueMwk, products.reduce((sum, item) => sum + item.revenueMwk, 0));
+  assert.ok(products[2].unitPriceMwk > products[0].unitPriceMwk);
+  assert.ok(products[0].unitPriceMwk > products[1].unitPriceMwk);
+  assert.ok(products[1].unitPriceMwk > products[3].unitPriceMwk);
+  assert.equal(socialApps.length, 6);
+  assert.ok(socialApps.every((item) => item.revenueMwk >= 0 && item.revenueMwk <= 123000));
+});
+
+test("analytics dashboard keeps authenticated reporting and provides a separate presentation mode", () => {
   const dashboardScript = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.js"), "utf8");
   const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.html"), "utf8");
   const helpers = fs.readFileSync(path.join(__dirname, "../public/analytics-dashboard-helpers.js"), "utf8");
@@ -133,8 +164,14 @@ test("analytics dashboard loads authenticated server reports and never generates
   assert.match(dashboardScript, /\/api\/admin\/analytics/);
   assert.match(dashboardScript, /\/api\/admin\/dashboard/);
   assert.match(dashboardScript, /refreshIntervalMs = 15000/);
-  assert.doesNotMatch(dashboardScript, /createDemoReport|randomInteger|Math\.random|todaysMoneyState/);
-  assert.doesNotMatch(helpers, /createDemoReport|Math\.random|microsoftRevenueUsd|socialAppRevenue/);
+  assert.match(dashboardScript, /createDemoReport/);
+  assert.match(dashboardScript, /data-analytics-mode/);
+  assert.match(dashboardScript, /Sign in with an administrator account to load real analytics/);
+  assert.match(dashboardScript, /5 \* 60 \* 1000/);
+  assert.match(dashboardScript, /demoMoneyAmount = 3312764/);
+  assert.match(dashboardScript, /demoRandomInteger\(5000, 10000\)/);
+  assert.match(helpers, /microsoftRevenueUsd/);
+  assert.match(helpers, /socialAppRevenue/);
   assert.match(dashboardScript, /no trusted country data source is connected/i);
   assert.match(dashboardScript, /no verified social revenue integration is connected/i);
   assert.match(dashboardHtml, /id="themeToggleButton"/);
@@ -144,7 +181,10 @@ test("analytics dashboard loads authenticated server reports and never generates
   assert.match(dashboardHtml, /\.analytics-card-tone-1\s*\{[^}]*#166534/);
   assert.match(dashboardHtml, /\.analytics-card-tone-2\s*\{[^}]*#5b21b6/);
   assert.match(dashboardHtml, /\.analytics-card-tone-3\s*\{[^}]*#9a3412/);
-  assert.doesNotMatch(dashboardHtml, /demo analytics/i);
+  assert.match(dashboardHtml, /id="demoPreviewButton"/);
+  assert.match(dashboardHtml, /data-analytics-mode="real"/);
+  assert.match(dashboardHtml, /data-analytics-mode="demo"/);
+  assert.match(dashboardHtml, /<p class="demo-analytics-footer" id="demoAnalyticsFooter" hidden>demo analytics<\/p>/);
 });
 
 test("device planning mix totals 100 percent and is distinct from observed devices", () => {

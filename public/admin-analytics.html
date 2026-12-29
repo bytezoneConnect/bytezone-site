@@ -47,6 +47,8 @@
     .login-error { min-height: 21px; margin: 9px 0 12px; color: var(--red); font-size: 13px; }
     .unlock-button { width: 100%; min-height: 46px; border: 0; border-radius: 5px; background: var(--navy); color: white; font-weight: 600; transition: background .2s,transform .2s; }
     .unlock-button:hover { background: #1b376a; transform: translateY(-1px); }
+    .demo-preview-button { width: 100%; min-height: 42px; margin-top: 12px; border: 1px solid #315a9a; border-radius: 6px; background: #f0f5ff; color: #173f92; font-size: 13px; font-weight: 700; }
+    .demo-preview-button:hover { background: #e2ecff; }
     .login-note { margin: 25px 0 0; padding-top: 16px; border-top: 1px solid var(--line); color: #797775; font-size: 12px; text-align: center; }
     .return-link { display: block; margin-top: 14px; color: #315a9a; font-size: 12px; text-align: center; text-decoration: none; }
     .return-link:hover { text-decoration: underline; }
@@ -80,6 +82,10 @@
     .search-box input:focus { border-color: #315a9a; box-shadow: 0 0 0 2px rgba(49,90,154,.13); background: white; }
     .topbar-spacer { flex: 1; }
     .date-select { height: 38px; max-width: 145px; padding: 0 31px 0 11px; border: 1px solid #d2d0ce; border-radius: 5px; background: white; color: #34333a; font-size: 12px; }
+    .mode-switch { display: flex; flex: 0 0 auto; gap: 3px; padding: 3px; border: 1px solid #dbe3f1; border-radius: 9px; background: #edf2fb; }
+    .mode-button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #526179; font-size: 11px; font-weight: 700; }
+    .mode-button.active { background: #fff; color: #173f92; box-shadow: 0 1px 5px rgba(27,52,94,.14); }
+    .demo-analytics-footer { margin: 18px 2px 0; color: #8b8e95; font-size: 9px; line-height: 1.4; text-align: right; text-transform: lowercase; }
     .notification-wrap { position: relative; }
     .profile { display: flex; align-items: center; gap: 9px; }
     .avatar { width: 34px; height: 34px; display: block; border: 1px solid #e8eef8; border-radius: 50%; background: #e8eef8; object-fit: cover; object-position: center; }
@@ -307,6 +313,10 @@
       .topbar { gap: 5px; padding: 0 10px; }
       .date-select { width: 106px; padding-left: 7px; font-size: 10px; }
       #notificationsButton,#refreshButton { display: none; }
+      .menu-button,.icon-button { width: 32px; height: 32px; }
+      .date-select { width: 92px; }
+      .mode-switch { gap: 1px; padding: 2px; }
+      .mode-button { min-height: 28px; padding: 0 6px; font-size: 10px; }
       .logout-button { width: 34px; padding: 0; justify-content: center; }
       .logout-label { display: none; }
       .profile { display: none; }
@@ -382,6 +392,7 @@
       <p class="login-error" id="loginError" role="alert" aria-live="polite"></p>
       <button class="unlock-button" id="loginButton" type="submit">Sign in</button>
       <p class="login-note">Sign in with your ByteZone administrator account.</p>
+      <button class="demo-preview-button" id="demoPreviewButton" type="button">View Demo Analytics</button>
       <a class="return-link" href="/">Back to ByteZoneConnect</a>
     </form>
   </section>
@@ -444,6 +455,10 @@
         <select class="date-select" id="dateFilter" aria-label="Date filter">
           <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option>
         </select>
+        <div class="mode-switch" role="group" aria-label="Analytics data mode">
+          <button class="mode-button active" type="button" data-analytics-mode="real" aria-pressed="true">Real</button>
+          <button class="mode-button" type="button" data-analytics-mode="demo" aria-pressed="false">Demo</button>
+        </div>
         <button class="icon-button" id="notificationsButton" type="button" aria-label="Notifications" title="Notifications">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
         </button>
@@ -467,6 +482,7 @@
         </div>
         <div class="dashboard-grid" id="dashboardGrid"></div>
         <div class="settings-grid" id="settingsGrid" hidden></div>
+        <p class="demo-analytics-footer" id="demoAnalyticsFooter" hidden>demo analytics</p>
       </div>
     </main>
   </div>

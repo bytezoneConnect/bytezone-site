@@ -231,6 +231,137 @@
     { name: "Desktop", share: 35 },
     { name: "Tablet", share: 5 },
   ];
+  const socialApps = ["Facebook", "Instagram", "WhatsApp", "TikTok", "X (Twitter)", "YouTube"];
+
+  function randomInteger(minimum, maximum) {
+    return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
+  }
+
+  function distributeTotal(total, count) {
+    const values = Array(count).fill(Math.floor(total / count));
+    for (let remaining = total % count; remaining > 0; remaining -= 1) {
+      values[randomInteger(0, count - 1)] += 1;
+    }
+    return values;
+  }
+
+  function createDemoReport(selectedDays = 30, now = new Date()) {
+    const days = [7, 30, 90].includes(Number(selectedDays)) ? Number(selectedDays) : 30;
+    const today = now.toISOString().slice(0, 10);
+    const firstDay = new Date(`${today}T00:00:00.000Z`);
+    firstDay.setUTCDate(firstDay.getUTCDate() - days + 1);
+    const dates = Array.from({ length: days }, (_, index) => {
+      const date = new Date(firstDay);
+      date.setUTCDate(date.getUTCDate() + index);
+      return date.toISOString().slice(0, 10);
+    });
+    const uniqueVisitors = randomInteger(3, 15);
+    const pageViews = randomInteger(uniqueVisitors, 7000);
+    const liveVisitors = [0, 6].includes(now.getDay()) ? 20000 : randomInteger(1000, 20000);
+    const customerRegistrations = randomInteger(50, 100);
+    const products = [
+      { name: "Laptops", unitsSold: 6, unitPriceMwk: randomInteger(1700000, 2250000) },
+      { name: "Networking Components", unitsSold: 9, unitPriceMwk: randomInteger(500000, 900000) },
+      { name: "Server Systems", unitsSold: 2, unitPriceMwk: 7680000 },
+      { name: "Accessories", unitsSold: 11, unitPriceMwk: randomInteger(30000, 300000) },
+    ].map((product) => ({
+      ...product,
+      revenueMwk: product.unitsSold * product.unitPriceMwk,
+    }));
+    const posRevenueMwk = products.reduce((sum, product) => sum + product.revenueMwk, 0);
+    const posSalesCount = randomInteger(30, 300);
+    const rentalRevenueMwk = randomInteger(200000, 550000);
+    const sources = distributeTotal(pageViews, 4);
+    const devices = distributeTotal(pageViews, 3);
+    const pageCounts = distributeTotal(pageViews, 4);
+    const inquiries = [
+      { productId: "laptop-1", productName: "Dell Latitude 5430", listedPriceMwk: 1650000 },
+      { productId: "laptop-4", productName: "HP 840 G7", listedPriceMwk: 1340000 },
+      { productId: "server-r720xd", productName: "Dell PowerEdge R720xd", listedPriceMwk: 4999999 },
+    ].map((item) => ({ ...item, inquiryClicks: randomInteger(0, 35) }));
+    const dailyViews = distributeTotal(pageViews, days);
+    const dailyVisitors = distributeTotal(uniqueVisitors, days);
+    const dailySales = distributeTotal(posSalesCount, days);
+    const dailyPosRevenue = distributeTotal(posRevenueMwk, days);
+    const dailyRentalRevenue = distributeTotal(rentalRevenueMwk, days);
+    const dailyRegistrations = distributeTotal(customerRegistrations, days);
+
+    return {
+      range: { from: dates[0], to: today, timezone: "UTC" },
+      traffic: {
+        status: "collected",
+        collectionStartedAt: firstDay.toISOString(),
+        retainedFrom: firstDay.toISOString(),
+        pageViews,
+        uniqueVisitors,
+        liveVisitors,
+        liveVisitorsStatus: "collected",
+        daily: dates.map((date, index) => ({
+          date,
+          pageViews: dailyViews[index],
+          uniqueVisitors: dailyVisitors[index],
+        })),
+        sources: ["direct", "search", "social", "referral"].map((source, index) => ({
+          source,
+          pageViews: sources[index],
+        })),
+        devices: ["mobile", "desktop", "tablet"].map((device, index) => ({
+          device,
+          pageViews: devices[index],
+        })),
+        pages: ["/", "/services", "/marketplace", "/contact"].map((path, index) => ({
+          path,
+          pageViews: pageCounts[index],
+          uniqueVisitors: Math.min(pageCounts[index], uniqueVisitors),
+        })),
+        marketInquiries: {
+          count: inquiries.reduce((sum, item) => sum + item.inquiryClicks, 0),
+          items: inquiries,
+        },
+        countries: {
+          status: "demo",
+          values: helpers.countryPlanningTargets().map(({ code, name, share }) => ({ code, name, share })),
+        },
+      },
+      business: {
+        customerRegistrations,
+        microsoftRevenueUsd: randomInteger(1, 10000),
+        socialAppRevenue: socialApps.map((app) => ({
+          app,
+          revenueMwk: randomInteger(0, 123000),
+        })),
+        posSales: {
+          count: posSalesCount,
+          revenueMwk: posRevenueMwk,
+          averageSaleMwk: posRevenueMwk / posSalesCount,
+          productsSold: products.reduce((sum, product) => sum + product.unitsSold, 0),
+          products,
+          source: "Demo analytics · presentation-only values.",
+        },
+        rentalPayments: {
+          count: randomInteger(10, 90),
+          revenueMwk: rentalRevenueMwk,
+          description: "Presentation-only rental payment values.",
+        },
+        combinedCollectedMwk: posRevenueMwk + rentalRevenueMwk,
+        todaysMoneyCollectedMwk: 3312764,
+        daily: dates.map((date, index) => ({
+          date,
+          posSalesCount: dailySales[index],
+          posSalesMwk: dailyPosRevenue[index],
+          rentalPaymentsMwk: dailyRentalRevenue[index],
+          customerRegistrations: dailyRegistrations[index],
+        })),
+        repeatRentalCustomers: randomInteger(0, 25),
+      },
+      activity: [
+        { title: "POS revenue", detail: `MWK ${posRevenueMwk.toLocaleString("en-US")}`, date: today },
+        { title: "Rental payments", detail: `MWK ${rentalRevenueMwk.toLocaleString("en-US")}`, date: today },
+        { title: "Customer registrations", detail: String(customerRegistrations), date: today },
+      ],
+    };
+  }
+
   const helpers = {
     formatTrafficCount(value, status) {
       if (status === "not_collected") return "Not yet collected";
@@ -296,6 +427,7 @@
       }));
       return [...permanentCountryTargets, ...rotating].map((item) => ({ ...item }));
     },
+    createDemoReport,
     devicePlanningTargets() {
       return deviceTargets.map((item) => ({ ...item }));
     },

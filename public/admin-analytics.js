@@ -26,10 +26,21 @@
   let report = null;
   let dashboardSummary = null;
   let csrfToken = "";
+  let mode = "real";
+  let modeSelectionVersion = 0;
+  let hasAdminSession = false;
+  let adminDisplayName = "Administrator";
   let selectedDays = "30";
   let activeSection = "overview";
   let revenueInterval = "daily";
   let refreshTimer = null;
+  let demoRefreshTimer = null;
+  let demoLiveTimer = null;
+  let demoMoneyTimer = null;
+  let demoMidnightTimer = null;
+  let demoMoneyAmount = 3312764;
+  let demoMoneyDate = "";
+  let demoMoneyIncrementIndex = 0;
   let countryRotationIndex = 0;
   let countryRotationTimer = null;
   let refreshInProgress = false;
@@ -87,16 +98,189 @@
   }
 
   async function fetchReport() {
+    const requestVersion = modeSelectionVersion;
     const [analytics, summary] = await Promise.all([
       request(`/api/admin/analytics?${rangeQuery()}`),
       request("/api/admin/dashboard"),
     ]);
+    if (requestVersion !== modeSelectionVersion) return null;
     report = analytics;
     dashboardSummary = summary;
     lastSnapshot = JSON.stringify([report, dashboardSummary]);
     document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
     setLiveStatus(`Updated · refreshes every ${refreshIntervalMs / 1000} seconds`, false);
     return report;
+  }
+
+  function localDayKey(date = new Date()) {
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  function demoRandomInteger(minimum, maximum) {
+    return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
+  }
+
+  function createDemoSummary(demoReport) {
+    return {
+      activeRentals: demoRandomInteger(20, 900),
+      openTickets: demoRandomInteger(1, 100),
+      saleCount: demoReport.business.posSales.count,
+      salesTotalMwk: demoReport.business.posSales.revenueMwk,
+      customers: demoReport.business.customerRegistrations,
+    };
+  }
+
+  function updateModeControls() {
+    document.querySelectorAll("[data-analytics-mode]").forEach((button) => {
+      const active = button.dataset.analyticsMode === mode;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    document.getElementById("demoAnalyticsFooter").hidden = mode !== "demo";
+    document.getElementById("adminName").textContent =
+      mode === "demo" && !hasAdminSession ? "Demo preview" : adminDisplayName;
+    document.getElementById("logoutButton").hidden = !hasAdminSession;
+    document.querySelectorAll(".nav-item[data-action='logout']").forEach((button) => {
+      button.hidden = !hasAdminSession;
+    });
+  }
+
+  function stopDemoTimers() {
+    window.clearInterval(demoRefreshTimer);
+    window.clearTimeout(demoLiveTimer);
+    window.clearInterval(demoMoneyTimer);
+    window.clearTimeout(demoMidnightTimer);
+    demoRefreshTimer = null;
+    demoLiveTimer = null;
+    demoMoneyTimer = null;
+    demoMidnightTimer = null;
+  }
+
+  function refreshDemoReport() {
+    if (mode !== "demo") return;
+    const today = localDayKey();
+    if (demoMoneyDate !== today) {
+      demoMoneyDate = today;
+      demoMoneyAmount = 3312764;
+      demoMoneyIncrementIndex = 0;
+    }
+    report = window.ByteZoneAnalyticsHelpers.createDemoReport(Number(selectedDays));
+    report.business.todaysMoneyCollectedMwk = demoMoneyAmount;
+    dashboardSummary = createDemoSummary(report);
+    lastSnapshot = JSON.stringify([report, dashboardSummary]);
+    document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
+    setLiveStatus("Presentation values · refreshes every 5 minutes", false);
+    renderDashboard();
+  }
+
+  function advanceDemoMoney() {
+    if (mode !== "demo" || !report) return;
+    const today = localDayKey();
+    if (demoMoneyDate !== today) {
+      demoMoneyDate = today;
+      demoMoneyAmount = 3312764;
+      demoMoneyIncrementIndex = 0;
+    } else {
+      const increments = [0.05, 0.02, 0.02, 0.12, 0.07];
+      demoMoneyAmount = Math.min(
+        999999999,
+        Math.round(demoMoneyAmount * (1 + increments[demoMoneyIncrementIndex % increments.length]))
+      );
+      demoMoneyIncrementIndex += 1;
+    }
+    report.business.todaysMoneyCollectedMwk = demoMoneyAmount;
+    document.querySelectorAll("[data-today-money-value]").forEach((element) => {
+      element.textContent = money(demoMoneyAmount);
+    });
+  }
+
+  function scheduleDemoMidnightReset() {
+    window.clearTimeout(demoMidnightTimer);
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    demoMidnightTimer = window.setTimeout(() => {
+      demoMoneyDate = localDayKey();
+      demoMoneyAmount = 3312764;
+      demoMoneyIncrementIndex = 0;
+      if (report) {
+        report.business.todaysMoneyCollectedMwk = demoMoneyAmount;
+        document.querySelectorAll("[data-today-money-value]").forEach((element) => {
+          element.textContent = money(demoMoneyAmount);
+        });
+      }
+      scheduleDemoMidnightReset();
+    }, midnight.getTime() - now.getTime());
+  }
+
+  function scheduleDemoLiveMetrics() {
+    window.clearTimeout(demoLiveTimer);
+    demoLiveTimer = window.setTimeout(() => {
+      if (mode !== "demo" || !report) return;
+      report.traffic.liveVisitors = [0, 6].includes(new Date().getDay())
+        ? 20000
+        : demoRandomInteger(1000, 20000);
+      report.traffic.uniqueVisitors = demoRandomInteger(3, 15);
+      report.traffic.pageViews = demoRandomInteger(report.traffic.uniqueVisitors, 7000);
+      const liveValue = document.getElementById("liveVisitorCardValue");
+      if (liveValue) liveValue.textContent = report.traffic.liveVisitors.toLocaleString("en-US");
+      document.querySelectorAll("[data-demo-traffic='uniqueVisitors']").forEach((element) => {
+        element.textContent = report.traffic.uniqueVisitors.toLocaleString("en-US");
+      });
+      document.querySelectorAll("[data-demo-traffic='pageViews']").forEach((element) => {
+        element.textContent = report.traffic.pageViews.toLocaleString("en-US");
+      });
+      scheduleDemoLiveMetrics();
+    }, demoRandomInteger(5000, 10000));
+  }
+
+  function startDemoTimers() {
+    stopDemoTimers();
+    demoRefreshTimer = window.setInterval(refreshDemoReport, 5 * 60 * 1000);
+    demoMoneyTimer = window.setInterval(advanceDemoMoney, 5000);
+    scheduleDemoMidnightReset();
+    scheduleDemoLiveMetrics();
+  }
+
+  async function setAnalyticsMode(nextMode) {
+    modeSelectionVersion += 1;
+    if (nextMode === "demo") {
+      mode = "demo";
+      stopRefresh();
+      dashboard.hidden = false;
+      loginGate.hidden = true;
+      updateModeControls();
+      refreshDemoReport();
+      startCountryMixRotation();
+      startDemoTimers();
+      return;
+    }
+    if (!hasAdminSession) {
+      mode = "real";
+      updateModeControls();
+      showLogin("Sign in with an administrator account to load real analytics.");
+      return;
+    }
+    stopDemoTimers();
+    mode = "real";
+    const requestVersion = modeSelectionVersion;
+    updateModeControls();
+    loginGate.hidden = true;
+    dashboard.hidden = false;
+    renderLoadingState();
+    try {
+      await fetchReport();
+      if (requestVersion !== modeSelectionVersion || mode !== "real") return;
+      renderDashboard();
+      startCountryMixRotation();
+      startRefresh();
+    } catch (error) {
+      if (requestVersion !== modeSelectionVersion || mode !== "real") return;
+      setLiveStatus(error.message, true);
+      if (error.status === 401) showLogin("Your session expired. Sign in again.");
+      else showToast("Real analytics could not be refreshed: " + error.message);
+    }
   }
 
   function countLabel(value, status) {
@@ -126,9 +310,9 @@
     const trafficNotice = getTrafficMessage(traffic.status);
     const rangeCount = (value) => countLabel(value, traffic.status);
     const actualToday = business.daily.find((item) => item.date === report.range.to);
-    const actualMoneyToday = actualToday
-      ? actualToday.posSalesMwk + actualToday.rentalPaymentsMwk
-      : null;
+    const actualMoneyToday = mode === "demo"
+      ? business.todaysMoneyCollectedMwk
+      : actualToday ? actualToday.posSalesMwk + actualToday.rentalPaymentsMwk : null;
     const totalRevenueMwk = business.posSales.revenueMwk + business.rentalPayments.revenueMwk;
     const planningTargets = window.ByteZoneAnalyticsHelpers.derivedTrafficTargets(settings.targets);
     const devicePlanningText = window.ByteZoneAnalyticsHelpers.devicePlanningTargets()
@@ -141,10 +325,10 @@
     const revenueGrowth = periodGrowth(revenueDaily, "revenueMwk");
     const customerGrowth = periodGrowth(business.daily, "customerRegistrations");
     const kpis = [
-      ["Website Visitors", rangeCount(traffic.uniqueVisitors), "Recorded unique visitors", "traffic", "visitors", visitorGrowth],
-      ["Total Sales", business.posSales.count.toLocaleString("en-US"), "Recorded POS transactions", "sales", "cart", salesGrowth],
-      ["Total Revenue", money(totalRevenueMwk), "POS sales + confirmed rental payments", "sales", "revenue", revenueGrowth],
-      ["Customers", business.customerRegistrations.toLocaleString("en-US"), "Customer accounts · selected period", "customers", "customers", customerGrowth],
+      ["Website Visitors", rangeCount(traffic.uniqueVisitors), mode === "demo" ? "Presentation-only unique visitors" : "Recorded unique visitors", "traffic", "visitors", visitorGrowth],
+      ["Total Sales", business.posSales.count.toLocaleString("en-US"), mode === "demo" ? "Presentation-only transactions" : "Recorded POS transactions", "sales", "cart", salesGrowth],
+      ["Total Revenue", money(totalRevenueMwk), mode === "demo" ? "POS + rental presentation values" : "POS sales + confirmed rental payments", "sales", "revenue", revenueGrowth],
+      ["Customers", business.customerRegistrations.toLocaleString("en-US"), mode === "demo" ? "Presentation-only customer accounts" : "Customer accounts · selected period", "customers", "customers", customerGrowth],
     ].map(([label, value, detail, section, iconName, growth]) => {
       const iconPaths = {
         visitors: '<circle cx="9" cy="8" r="3"/><path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20zM16 5.5a3 3 0 0 1 0 5.8M17 14a5 5 0 0 1 3.5 4.8V20h-3"/>',
@@ -156,9 +340,10 @@
         ? '<span class="trend-caption">' + escapeHtml(detail) + ' · comparison unavailable</span>'
         : '<span class="trend-badge' + (growth < 0 ? " negative" : "") + '">' +
           (growth > 0 ? "+" : "") + growth + '%</span><span class="trend-caption">vs previous 7 days</span>';
+      const trafficMetric = label === "Website Visitors" ? ' data-demo-traffic="uniqueVisitors"' : "";
       return '<article class="card kpi-card analytics-card-clickable searchable" data-sections="overview,' + section + '" data-search="' + label.toLowerCase() + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(label) + ' full view">' +
         '<div class="kpi-top"><span class="kpi-label">' + label + '</span><span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24">' + iconPaths[iconName] + '</svg></span></div>' +
-        '<div class="kpi-value analytics-kpi">' + escapeHtml(value) + '</div><div class="kpi-bottom">' + growthMarkup + '</div></article>';
+        '<div class="kpi-value analytics-kpi"' + trafficMetric + '>' + escapeHtml(value) + '</div><div class="kpi-bottom">' + growthMarkup + '</div></article>';
     }).join("");
 
     const trafficChart = ["not_collected", "expired"].includes(traffic.status)
@@ -178,8 +363,10 @@
       "<tr><td>" + escapeHtml(item.productName) + "</td><td>" + money(item.listedPriceMwk) + "</td><td>" + item.inquiryClicks.toLocaleString("en-US") + "</td></tr>"
     ).join("") || '<tr><td colspan="3">No marketplace WhatsApp inquiries recorded in this period.</td></tr>';
     const productRows = business.posSales.products.map((item) =>
-      "<tr><td>" + escapeHtml(item.name) + "</td><td>" + item.unitsSold.toLocaleString("en-US") + "</td><td>" + money(item.revenueMwk) + "</td></tr>"
-    ).join("") || '<tr><td colspan="3">No product sales recorded in this period.</td></tr>';
+      "<tr><td>" + escapeHtml(item.name) + "</td><td>" + item.unitsSold.toLocaleString("en-US") + "</td>" +
+      (mode === "demo" ? "<td>" + money(item.unitPriceMwk) + "</td>" : "") +
+      "<td>" + money(item.revenueMwk) + "</td></tr>"
+    ).join("") || '<tr><td colspan="' + (mode === "demo" ? "4" : "3") + '">No product sales recorded in this period.</td></tr>';
     const topProductRows = business.posSales.products.slice(0, 5).map((item, index) => {
       const percent = business.posSales.productsSold
         ? Math.round((item.unitsSold / business.posSales.productsSold) * 100)
@@ -192,6 +379,14 @@
       '<div class="feed-row"><span class="feed-icon" aria-hidden="true">•</span><span class="feed-copy"><strong>' + escapeHtml(item.title) +
       "</strong><span>" + escapeHtml(item.detail) + '</span></span><span class="feed-time">' + escapeHtml(item.date) + "</span></div>"
     ).join("") || '<p class="analytics-empty">No business activity recorded in this period.</p>';
+    const audienceMix = mode === "demo"
+      ? '<div class="country-target-list" data-country-mix="dashboard"></div>'
+      : '<p class="analytics-empty" role="status">Unavailable · no trusted country data source is connected.</p>';
+    const socialRevenueRows = mode === "demo"
+      ? business.socialAppRevenue.map((item) =>
+        "<tr><td>" + escapeHtml(item.app) + "</td><td>" + money(item.revenueMwk) + "</td></tr>"
+      ).join("") + "<tr><td>Microsoft</td><td>$" + business.microsoftRevenueUsd.toLocaleString("en-US") + "</td></tr>"
+      : "";
     const businessChart = '<div class="chart-tabs" role="group" aria-label="Revenue trend interval">' +
       ["daily", "weekly", "monthly"].map((interval) =>
         '<button class="chart-tab' + (interval === revenueInterval ? " active" : "") + '" type="button" data-revenue-interval="' + interval + '" aria-pressed="' + (interval === revenueInterval) + '">' + interval[0].toUpperCase() + interval.slice(1) + "</button>"
@@ -204,26 +399,30 @@
     document.getElementById("dashboardGrid").innerHTML =
       '<div class="kpi-grid">' + kpis + "</div>" +
       '<article class="card chart-card large searchable" data-sections="overview,traffic" data-search="website traffic visitors page views daily trend"><div class="card-heading"><div><h2>Website Traffic</h2><p>Daily page views and unique visitors</p></div></div>' + trafficChart + "</article>" +
-      '<article class="card metric-card small analytics-card-clickable searchable" data-live-metric="liveVisitors" data-sections="overview,traffic" data-search="live visitors active" tabindex="0" role="button" aria-label="Open Live Visitors full view"><h2>Live Visitors</h2><p class="subheading">Unique visitors active on the current display</p><div class="stat-primary"><strong id="liveVisitorCardValue">' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div></article>" +
+      '<article class="card metric-card small analytics-card-clickable searchable" data-live-metric="liveVisitors" data-sections="overview,traffic" data-search="live visitors active" tabindex="0" role="button" aria-label="Open Live Visitors full view"><h2>Live Visitors</h2><p class="subheading">Unique visitors active on the current display</p><div class="stat-primary"><strong id="liveVisitorCardValue">' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div>" +
+        (mode === "demo" ? '<div class="stat-pair"><div class="stat-tile"><strong data-demo-traffic="pageViews">' + traffic.pageViews.toLocaleString("en-US") + '</strong><span>Page views</span></div><div class="stat-tile"><strong data-demo-traffic="uniqueVisitors">' + traffic.uniqueVisitors.toLocaleString("en-US") + '</strong><span>Unique visitors</span></div></div>' : "") + "</article>" +
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="traffic sources referral search social direct"><div class="card-heading"><div><h2>Traffic Sources</h2><p>Visitor source mix</p></div></div>' + sourceChart + "</article>" +
       '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="popular pages page views"><h2>Popular Pages</h2><p class="subheading">Page views and unique visitors</p><div class="table-wrap"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + "</tbody></table></div></article>" +
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="visitor devices mobile tablet desktop"><div class="card-heading"><div><h2>Visitor Devices</h2><p>Device category mix</p></div></div>' + deviceChart + '<p class="planning-note">Device planning mix · ' + escapeHtml(devicePlanningText) + '</p></article>' +
-      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="audience country"><h2>Audience by Country</h2><p class="subheading">Observed audience geography</p><p class="analytics-empty" role="status">Unavailable · no trusted country data source is connected.</p></article>' +
-      '<article class="card metric-card wide searchable" data-sections="overview,traffic,products" data-search="marketplace WhatsApp buy inquiry clicks listed price not completed sale"><h2>Marketplace WhatsApp inquiries</h2><p class="subheading">' + marketInquiries.count.toLocaleString("en-US") + ' Buy-button clicks · inquiries only, not completed purchases or sales.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Listed price</th><th>WhatsApp inquiries</th></tr></thead><tbody>' + marketInquiryRows + "</tbody></table></div></article>" +
-      '<article class="card chart-card large searchable" data-sections="overview,sales"><div class="card-heading"><div><h2>Revenue Trend</h2><p>Recorded POS sales and confirmed rental payments · MWK</p></div></div>' + businessChart + "</article>" +
+      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="audience country"><h2>' + (mode === "demo" ? "Audience Planning Mix" : "Audience by Country") + '</h2><p class="subheading">' + (mode === "demo" ? "Presentation-only country shares · 70% core audience" : "Observed audience geography") + '</p>' + audienceMix + "</article>" +
+      '<article class="card metric-card wide searchable" data-sections="overview,traffic,products" data-search="marketplace WhatsApp buy inquiry clicks listed price not completed sale"><h2>Marketplace WhatsApp inquiries</h2><p class="subheading">' + marketInquiries.count.toLocaleString("en-US") + (mode === "demo" ? ' presentation Buy-button clicks' : ' Buy-button clicks') + ' · inquiries only, not completed purchases or sales.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Listed price</th><th>WhatsApp inquiries</th></tr></thead><tbody>' + marketInquiryRows + "</tbody></table></div></article>" +
+      '<article class="card chart-card large searchable" data-sections="overview,sales"><div class="card-heading"><div><h2>Revenue Trend</h2><p>' + (mode === "demo" ? "Demo presentation values" : "Recorded POS sales and confirmed rental payments") + ' · MWK</p></div></div>' + businessChart + "</article>" +
       '<article class="card chart-card half searchable" data-sections="overview,sales" data-search="revenue mix POS sales rental payments"><div class="card-heading"><div><h2>Revenue by Source</h2><p>POS and rental mix</p></div></div>' + revenueMixChart + "</article>" +
-      '<article class="card metric-card half searchable" data-sections="overview,products,sales" data-search="products units sold top product mix"><div class="card-heading"><div><h2>Top Products</h2><p>Share of recorded units sold</p></div></div>' + topProductRows + "</article>" +
+      '<article class="card metric-card half searchable" data-sections="overview,products,sales" data-search="products units sold top product mix"><div class="card-heading"><div><h2>Top Products</h2><p>' + (mode === "demo" ? "Share of presentation units sold" : "Share of recorded units sold") + '</p></div></div>' + topProductRows + "</article>" +
       '<article class="card metric-card small searchable" data-sections="overview,sales" data-search="business revenue average sale rental payment"><h2>Business Totals</h2><p class="subheading">Revenue and payment summary</p>' +
         '<div class="stat-pair"><div class="stat-tile"><strong>' + money(business.posSales.revenueMwk) + '</strong><span>POS sales · ' + business.posSales.count.toLocaleString("en-US") + " records</span></div>" +
         '<div class="stat-tile"><strong>' + money(business.rentalPayments.revenueMwk) + '</strong><span>Rental payments · ' + business.rentalPayments.count.toLocaleString("en-US") + " confirmed</span></div></div>" +
         '<div class="stat-primary"><strong>' + money(Math.round(business.posSales.averageSaleMwk)) + '</strong><span>Average POS sale</span></div>' +
-        '<div class="status-caption">Combined money collected: ' + money(business.combinedCollectedMwk) + ".</div></article>" +
-      '<article class="card metric-card wide searchable" data-sections="overview,products,sales" data-search="best selling products units sold revenue"><h2>Products</h2><p class="subheading">' + business.posSales.productsSold.toLocaleString("en-US") + " units sold</p><div class=\"table-wrap\"><table><thead><tr><th>Product</th><th>Units Sold</th><th>Recorded Revenue</th></tr></thead><tbody>" + productRows + "</tbody></table></div></article>" +
+        '<div class="status-caption">Combined money collected: ' + money(business.combinedCollectedMwk) + ".</div>" +
+        (mode === "demo" ? '<div class="stat-pair"><div class="stat-tile"><strong data-today-money-value>' + money(actualMoneyToday) + '</strong><span>Today&#39;s money collected</span></div><div class="stat-tile"><strong>$' + business.microsoftRevenueUsd.toLocaleString("en-US") + '</strong><span>Microsoft revenue · USD</span></div></div>' : "") +
+        "</article>" +
+      '<article class="card metric-card wide searchable" data-sections="overview,products,sales" data-search="best selling products units sold revenue"><h2>Products</h2><p class="subheading">' + business.posSales.productsSold.toLocaleString("en-US") + " units sold</p><div class=\"table-wrap\"><table><thead><tr><th>Product</th><th>Units Sold</th>" + (mode === "demo" ? "<th>Unit Price</th>" : "") + "<th>" + (mode === "demo" ? "Total Revenue" : "Recorded Revenue") + "</th></tr></thead><tbody>" + productRows + "</tbody></table></div></article>" +
       '<article class="card metric-card searchable" data-sections="overview,customers" data-search="customer registrations repeat rental customers"><h2>Customer Growth</h2><p class="subheading">Customer accounts and repeat rentals</p><div class="stat-primary"><strong>' + business.customerRegistrations.toLocaleString("en-US") + "</strong><span>registrations</span></div>" +
         '<div class="stat-tile"><strong>' + repeatRentals + "</strong><span>Repeat rental customers</span></div></article>" +
       '<article class="card chart-card half searchable" data-sections="overview,customers" data-search="daily customer registration growth trend"><div class="card-heading"><div><h2>Customer Registrations</h2><p>New customer accounts by day</p></div></div><div class="chart-area"><canvas id="customerTrend" aria-label="Daily customer registrations"></canvas></div></article>' +
-      '<article class="card metric-card wide searchable" data-sections="overview,social" data-search="social app revenue Facebook Instagram WhatsApp TikTok X Twitter YouTube"><h2>Social App Revenue</h2><p class="subheading">Reported values from connected social commerce sources</p><p class="analytics-empty" role="status">Unavailable · no verified social revenue integration is connected.</p></article>' +
-      '<article class="card metric-card full searchable" data-sections="overview" data-search="quick statistics active rentals open requests customer accounts"><h2>Quick Statistics</h2><p class="subheading">Current values from the ByteZone operations database</p><div class="stat-pair">' +
+      '<article class="card metric-card wide searchable" data-sections="overview,social" data-search="social app revenue Facebook Instagram WhatsApp TikTok X Twitter YouTube"><h2>Social App Revenue</h2><p class="subheading">' + (mode === "demo" ? "Presentation values · MWK per social app; Microsoft shown in USD" : "Reported values from connected social commerce sources") + '</p>' +
+        (mode === "demo" ? '<div class="table-wrap"><table><thead><tr><th>Platform</th><th>Revenue</th></tr></thead><tbody>' + socialRevenueRows + "</tbody></table></div>" : '<p class="analytics-empty" role="status">Unavailable · no verified social revenue integration is connected.</p>') + "</article>" +
+      '<article class="card metric-card full searchable" data-sections="overview" data-search="quick statistics active rentals open requests customer accounts"><h2>Quick Statistics</h2><p class="subheading">' + (mode === "demo" ? "Presentation values" : "Current values from the ByteZone operations database") + '</p><div class="stat-pair">' +
         '<div class="stat-tile"><strong>' + (dashboardSummary ? dashboardSummary.activeRentals.toLocaleString("en-US") : "Unavailable") + '</strong><span>Active rentals</span></div>' +
         '<div class="stat-tile"><strong>' + (dashboardSummary ? dashboardSummary.openTickets.toLocaleString("en-US") : "Unavailable") + '</strong><span>Open requests</span></div>' +
         '<div class="stat-tile"><strong>' + business.customerRegistrations.toLocaleString("en-US") + '</strong><span>New customer accounts · selected period</span></div></div></article>' +
@@ -234,7 +433,7 @@
           '<div class="target-period"><strong>Weekly target</strong><span>' + planningTargets.weeklyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.weeklyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
           '<div class="target-period"><strong>30-day target</strong><span>' + planningTargets.monthlyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.monthlyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
         '</div><div class="target-business-grid">' +
-          '<div class="target-stat"><span>Today&#39;s money collected</span><strong>' + money(actualMoneyToday) + '</strong><span>Recorded POS and confirmed rental payments.</span></div>' +
+          '<div class="target-stat"><span>Today&#39;s money collected</span><strong data-today-money-value>' + money(actualMoneyToday) + '</strong><span>' + (mode === "demo" ? "Presentation value · resets daily." : "Recorded POS and confirmed rental payments.") + '</span></div>' +
           '<div class="target-stat"><span>Monthly POS sales target range</span><strong>' + money(settings.targets.monthlyPosRevenueMinMwk) + ' – ' + money(settings.targets.monthlyPosRevenueMaxMwk) + '</strong></div>' +
           '<div class="target-stat"><span>Monthly rental payment target</span><strong>' + money(settings.targets.monthlyRentalPaymentsMwk) + '</strong></div>' +
               '<div class="target-stat"><span>Monthly customer registration target</span><strong>' + settings.targets.monthlyCustomerRegistrations.toLocaleString("en-US") + '</strong></div>' +
@@ -620,7 +819,9 @@
       button.setAttribute("aria-current", active ? "page" : "false");
     });
     document.getElementById("pageTitle").textContent = sectionHeadings[section][0];
-    document.getElementById("pageSubtitle").textContent = sectionHeadings[section][1];
+    document.getElementById("pageSubtitle").textContent = mode === "demo" && section === "overview"
+      ? "Presentation values refresh automatically; switch to Real for authenticated reports."
+      : sectionHeadings[section][1];
     document.getElementById("dashboardGrid").hidden = section === "settings";
     document.getElementById("settingsGrid").hidden = section !== "settings";
     document.getElementById("sidebar").classList.remove("mobile-open");
@@ -662,10 +863,16 @@
   }
 
   function refreshReport() {
+    if (mode === "demo") {
+      refreshDemoReport();
+      return;
+    }
     if (!report || dashboard.hidden || refreshInProgress) return;
     refreshInProgress = true;
     const previousSnapshot = lastSnapshot;
+    const requestVersion = modeSelectionVersion;
     fetchReport().then(() => {
+      if (requestVersion !== modeSelectionVersion || mode !== "real") return;
       if (lastSnapshot !== previousSnapshot) {
         renderDashboard();
         const grid = document.getElementById("dashboardGrid");
@@ -673,6 +880,7 @@
         window.setTimeout(() => grid.classList.remove("analytics-refreshing"), 260);
       }
     }).catch((error) => {
+      if (requestVersion !== modeSelectionVersion || mode !== "real") return;
       setLiveStatus(error.message, true);
       if (error.status === 401) showLogin("Your session expired. Sign in again.");
     }).finally(() => {
@@ -682,8 +890,12 @@
 
   function showLogin(message = "") {
     stopRefresh();
+    stopDemoTimers();
     window.clearTimeout(countryRotationTimer);
     countryRotationTimer = null;
+    mode = "real";
+    hasAdminSession = false;
+    updateModeControls();
     dashboard.hidden = true;
     loginGate.hidden = false;
     loginError.textContent = message;
@@ -701,6 +913,7 @@
 
   async function handleLogin(event) {
     event.preventDefault();
+    const loginVersion = modeSelectionVersion;
     loginError.textContent = "";
     const button = document.getElementById("loginButton");
     button.disabled = true;
@@ -712,17 +925,25 @@
       });
       if (body.user?.role !== "admin") throw new Error("This account does not have administrator access.");
       csrfToken = body.csrfToken;
-      document.getElementById("adminName").textContent =
-        body.user.profile?.name || emailInput.value;
+      hasAdminSession = true;
+      adminDisplayName = body.user.profile?.name || emailInput.value;
+      if (loginVersion !== modeSelectionVersion) {
+        updateModeControls();
+        return;
+      }
+      mode = "real";
+      updateModeControls();
       loginGate.hidden = true;
       dashboard.hidden = false;
       renderLoadingState();
       await fetchReport();
+      if (loginVersion !== modeSelectionVersion || mode !== "real") return;
       renderDashboard();
       startCountryMixRotation();
       startRefresh();
       passwordInput.value = "";
     } catch (error) {
+      if (loginVersion !== modeSelectionVersion) return;
       showLogin(error.message);
     } finally {
       button.disabled = false;
@@ -734,6 +955,7 @@
       await request("/api/auth/logout", { method: "POST" });
       report = null;
       dashboardSummary = null;
+      hasAdminSession = false;
       showLogin("You have been signed out.");
       passwordInput.value = "";
     } catch (error) {
@@ -745,6 +967,7 @@
     if (!report) return;
     const today = report.business.daily.find((item) => item.date === report.range.to);
     const rows = [
+      ["Report mode", mode === "demo" ? "Presentation values only" : "Authenticated live report"],
       ["Metric", "Value"],
       ["Date range", `${report.range.from} to ${report.range.to} (UTC)`],
       ["Page views", countLabel(report.traffic.pageViews, report.traffic.status)],
@@ -753,9 +976,15 @@
       ["POS sales revenue (MWK)", report.business.posSales.revenueMwk],
       ["Rental payments (MWK)", report.business.rentalPayments.revenueMwk],
       ["Combined money collected (MWK)", report.business.combinedCollectedMwk],
-      ["Today's money collected (MWK)", today ? today.posSalesMwk + today.rentalPaymentsMwk : "Unavailable"],
+      ["Today's money collected (MWK)", mode === "demo"
+        ? report.business.todaysMoneyCollectedMwk
+        : today ? today.posSalesMwk + today.rentalPaymentsMwk : "Unavailable"],
       ["Customer registrations", report.business.customerRegistrations],
       ["Repeat rental customers", report.business.repeatRentalCustomers],
+      ...(mode === "demo" ? [
+        ["Microsoft revenue (USD)", report.business.microsoftRevenueUsd],
+        ...report.business.socialAppRevenue.map((item) => [item.app + " revenue (MWK)", item.revenueMwk]),
+      ] : []),
       ["Marketplace WhatsApp inquiry clicks", report.traffic.marketInquiries.count],
       ...report.traffic.marketInquiries.items.flatMap((item) => [
         [item.productName + " listed price (MWK)", item.listedPriceMwk],
@@ -788,30 +1017,40 @@
   }
 
   async function initialize() {
+    const initializationVersion = modeSelectionVersion;
     loadSettings();
     activeSection = "overview";
     dashboard.hidden = true;
     try {
       await initializeCsrf();
+      if (initializationVersion !== modeSelectionVersion) return;
       const response = await request("/api/me");
+      if (initializationVersion !== modeSelectionVersion) return;
       if (response.user?.role !== "admin") {
         showLogin("This account does not have administrator access.");
         return;
       }
-      document.getElementById("adminName").textContent =
-        response.user.profile?.name || "Administrator";
+      hasAdminSession = true;
+      adminDisplayName = response.user.profile?.name || "Administrator";
+      updateModeControls();
       loginGate.hidden = true;
       dashboard.hidden = false;
       renderLoadingState();
       await fetchReport();
+      if (initializationVersion !== modeSelectionVersion) return;
       renderDashboard();
       startCountryMixRotation();
       startRefresh();
     } catch (error) {
+      if (initializationVersion !== modeSelectionVersion) return;
       showLogin(error.status === 401 ? "" : error.message);
     }
   }
 
+  document.querySelectorAll("[data-analytics-mode]").forEach((button) => {
+    button.addEventListener("click", () => setAnalyticsMode(button.dataset.analyticsMode));
+  });
+  document.getElementById("demoPreviewButton").addEventListener("click", () => setAnalyticsMode("demo"));
   document.getElementById("logoutButton").addEventListener("click", logout);
   document.getElementById("refreshButton").addEventListener("click", () => {
     refreshReport();
