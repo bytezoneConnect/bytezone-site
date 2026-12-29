@@ -13,15 +13,16 @@
     : "";
   const sectionHeadings = {
     overview: ["Business Overview", "Recorded business results and collected, privacy-conscious website analytics."],
-    traffic: ["Website Traffic", "Anonymous page views, visitors, sources, pages, devices and available country data."],
+    traffic: ["Website Traffic", "Anonymous page views, marketplace inquiry clicks, visitors, sources, pages, devices and available country data."],
     sales: ["Sales and Revenue", "Recorded POS sales and confirmed rental payments, reported separately."],
     products: ["Products", "Products and units recorded in point-of-sale transactions."],
     customers: ["Customer Growth", "Customer registrations and repeat rental-customer counts."],
     activity: ["Recent Activity", "De-identified business activity from recorded system events."],
-    settings: ["Analytics Settings", "Personalize this dashboard and manage planning targets stored on this device."],
+    settings: ["Themes and Settings", "Personalize this dashboard and manage planning targets stored on this device."],
   };
   const palette = ["#0a1633", "#4169a1", "#e8b84b", "#21a366", "#a9b5c5"];
-  const refreshIntervalMs = 15000;
+  const refreshIntervalMs = 5 * 60 * 1000;
+  const refreshIntervalLabel = "5 minutes";
   let csrfToken = "";
   let report = null;
   let selectedDays = "30";
@@ -30,6 +31,8 @@
   let refreshInProgress = false;
   let lastSnapshot = "";
   let lastError = "";
+  let countryRotationIndex = 0;
+  let countryRotationTimer = null;
   let settings = window.ByteZoneAnalyticsHelpers.defaultSettings();
   let toastTimer;
 
@@ -85,7 +88,7 @@
     report = await request(`/api/admin/analytics?${rangeQuery()}`);
     lastSnapshot = JSON.stringify(report);
     document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
-    setLiveStatus(`Updated · refreshes every ${refreshIntervalMs / 1000} seconds`, false);
+    setLiveStatus(`Updated · refreshes every ${refreshIntervalLabel}`, false);
     return report;
   }
 
@@ -110,9 +113,6 @@
     const actualToday = business.daily.find((item) => item.date === report.range.to);
     const actualMoneyToday = actualToday ? actualToday.posSalesMwk + actualToday.rentalPaymentsMwk : 0;
     const planningTargets = window.ByteZoneAnalyticsHelpers.derivedTrafficTargets(settings.targets);
-    const countryPlanningRows = window.ByteZoneAnalyticsHelpers.countryPlanningTargets().map((country) =>
-      "<tr><td>" + escapeHtml(country.name) + "</td><td>" + country.share + "%</td></tr>"
-    ).join("");
     const devicePlanningText = window.ByteZoneAnalyticsHelpers.devicePlanningTargets()
       .map((item) => item.name + " " + item.share + "%").join(" · ");
     const kpis = [
@@ -141,6 +141,10 @@
     const pageRows = traffic.pages.map((item) =>
       "<tr><td>" + escapeHtml(item.path) + "</td><td>" + item.pageViews.toLocaleString("en-US") + "</td><td>" + item.uniqueVisitors.toLocaleString("en-US") + "</td></tr>"
     ).join("") || '<tr><td colspan="3">' + escapeHtml(trafficNotice || "No popular pages recorded in this period.") + "</td></tr>";
+    const marketInquiries = traffic.marketInquiries || { count: 0, items: [] };
+    const marketInquiryRows = marketInquiries.items.map((item) =>
+      "<tr><td>" + escapeHtml(item.productName) + "</td><td>" + money(item.listedPriceMwk) + "</td><td>" + item.inquiryClicks.toLocaleString("en-US") + "</td></tr>"
+    ).join("") || '<tr><td colspan="3">No marketplace WhatsApp inquiries recorded in this period.</td></tr>';
     const productRows = business.posSales.products.map((item) =>
       "<tr><td>" + escapeHtml(item.name) + "</td><td>" + item.unitsSold.toLocaleString("en-US") + "</td><td>" + money(item.revenueMwk) + "</td></tr>"
     ).join("") || '<tr><td colspan="3">No product sales recorded in this period.</td></tr>';
@@ -164,7 +168,8 @@
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="traffic sources referral search social direct"><div class="card-heading"><div><h2>Traffic Sources</h2><p>Normalized categories; no full referrer URLs stored</p></div></div>' + sourceChart + "</article>" +
       '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="popular pages page views"><h2>Popular Pages</h2><p class="subheading">Normalized paths without query strings</p><div class="table-wrap"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + "</tbody></table></div><p class=\"planning-note\">For ByteZone’s single-page public site, monitor the homepage and its Services, About and Contact sections. Section counts require explicit section-level tracking; this table reports only collected paths.</p></article>" +
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="visitor devices mobile tablet desktop"><div class="card-heading"><div><h2>Visitor Devices</h2><p>Coarse categories only</p></div></div>' + deviceChart + '<p class="planning-note">Device planning mix · ' + escapeHtml(devicePlanningText) + '</p></article>' +
-      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="visitor countries unavailable SADC Malawi Zambia Tanzania South Africa Mozambique Zimbabwe Botswana Namibia Lesotho Eswatini"><h2>Visitor Countries</h2><p class="subheading">Actual country data is unavailable: no trusted country source is configured.</p><p class="planning-note">SADC audience planning mix · target only</p><div class="table-wrap"><table><thead><tr><th>Country</th><th>Target share</th></tr></thead><tbody>' + countryPlanningRows + '</tbody></table></div></article>' +
+      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="audience planning mix country Malawi South Africa Zambia Rwanda Botswana"><h2>Top 10 Audience Planning Mix</h2><p class="subheading">Planning targets only · 5 core countries total 70%; 5 others rotate every 15–20 seconds.</p><div class="table-wrap"><table><thead><tr><th>Country</th><th>Target share</th></tr></thead><tbody data-country-mix="table"></tbody></table></div></article>' +
+      '<article class="card metric-card wide searchable" data-sections="overview,traffic,products" data-search="marketplace WhatsApp buy inquiry clicks listed price not completed sale"><h2>Marketplace WhatsApp inquiries</h2><p class="subheading">' + marketInquiries.count.toLocaleString("en-US") + ' opted-in Buy-button clicks · inquiries only, not completed purchases or sales.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Listed price</th><th>WhatsApp inquiries</th></tr></thead><tbody>' + marketInquiryRows + "</tbody></table></div></article>" +
       '<article class="card chart-card large searchable" data-sections="overview,sales" data-search="sales revenue rental payments collected"><div class="card-heading"><div><h2>Sales and Money Collected</h2><p>' + escapeHtml(business.posSales.source) + "</p></div></div>" + businessChart + "</article>" +
       '<article class="card chart-card half searchable" data-sections="overview,sales" data-search="revenue mix POS sales rental payments"><div class="card-heading"><div><h2>Revenue by Source</h2><p>Recorded POS sales and confirmed rental payments</p></div></div>' + revenueMixChart + "</article>" +
       '<article class="card chart-card half searchable" data-sections="overview,products,sales" data-search="products units sold top product mix"><div class="card-heading"><div><h2>Top Products</h2><p>Share of units sold across the top 10 products</p></div></div>' + productMixChart + "</article>" +
@@ -193,8 +198,45 @@
 
     renderCharts();
     renderSettings();
+    renderCountryMix();
     applySection(activeSection);
     applySearch(document.getElementById("dashboardSearch").value);
+  }
+
+  function renderCountryMix() {
+    const countries = window.ByteZoneAnalyticsHelpers.countryPlanningTargets(countryRotationIndex);
+    document.querySelectorAll("[data-country-mix]").forEach((container) => {
+      if (container.dataset.countryMix === "table") {
+        container.innerHTML = countries.map((country) =>
+          "<tr><td>" + escapeHtml(country.name) + "</td><td>" + country.share + "%</td></tr>"
+        ).join("");
+      } else {
+        container.innerHTML = countries.map((country) =>
+          '<div class="country-target-row"><span>' + escapeHtml(country.name) + '</span><strong>' + country.share + "%</strong></div>"
+        ).join("");
+      }
+    });
+  }
+
+  function scheduleCountryMixRotation() {
+    const delay = 15000 + Math.floor(Math.random() * 5001);
+    countryRotationTimer = window.setTimeout(() => {
+      countryRotationIndex += 5;
+      renderCountryMix();
+      scheduleCountryMixRotation();
+    }, delay);
+  }
+
+  function startCountryMixRotation() {
+    stopCountryMixRotation();
+    countryRotationIndex = 0;
+    renderCountryMix();
+    scheduleCountryMixRotation();
+  }
+
+  function stopCountryMixRotation() {
+    window.clearTimeout(countryRotationTimer);
+    countryRotationTimer = null;
   }
 
   function renderCharts() {
@@ -270,9 +312,6 @@
     const appearance = settings.appearance;
     const targets = settings.targets;
     const traffic = window.ByteZoneAnalyticsHelpers.derivedTrafficTargets(targets);
-    const countryRows = window.ByteZoneAnalyticsHelpers.countryPlanningTargets().map((country) =>
-      '<div class="country-target-row"><span>' + escapeHtml(country.name) + '</span><strong>' + country.share + '%</strong></div>'
-    ).join("");
     const select = (name, label, value, options) =>
       '<label class="setting-field">' + label + '<select name="' + name + '">' +
       options.map(([option, text]) => '<option value="' + option + '"' + (value === option ? " selected" : "") + ">" + text + "</option>").join("") +
@@ -283,10 +322,13 @@
     settingsGrid.innerHTML =
       '<section class="card settings-card searchable" data-sections="settings" data-search="appearance theme font dark light compact accent"><h2>Appearance</h2><p>Saved only in this browser. These preferences do not change other administrators’ dashboards.</p>' +
         '<form id="settingsForm"><div class="settings-fields">' +
-          select("theme", "Color theme", appearance.theme, [["system","Use device setting"],["light","Light"],["dark","Dark"]]) +
+          select("theme", "Display mode", appearance.theme, [["system","Use device setting"],["light","Light"],["dark","Dark"]]) +
           select("font", "Font", appearance.font, [["inter","Inter"],["system","System"],["arial","Arial"]]) +
           select("density", "Dashboard spacing", appearance.density, [["comfortable","Comfortable"],["compact","Compact"]]) +
-          select("accent", "Accent palette", appearance.accent, [["blue","ByteZone navy"],["teal","Teal"],["violet","Violet"]]) +
+          select("accent", "Color theme", appearance.accent, [
+            ["blue","ByteZone navy"],["teal","Teal"],["violet","Violet"],["sky-blue","Sky Blue"],
+            ["light-green","Light Green"],["sunset","Sunset"],["rose-gold","Rose Gold"],["royal-purple","Royal Purple"],
+          ]) +
         '</div><div class="settings-actions"><button class="settings-button primary" type="submit">Save settings</button><button class="settings-button" id="resetSettings" type="button">Reset all settings</button></div></form>' +
       '</section>' +
       '<section class="card settings-card searchable" data-sections="settings" data-search="targets goals page views visitors revenue MWK rentals customers"><h2>Business planning targets</h2><p>Targets are saved locally and kept separate from recorded transaction and visitor reports.</p>' +
@@ -304,8 +346,8 @@
         '</div><div class="settings-actions"><button class="settings-button primary" type="submit">Save targets</button></div></form>' +
         '<p class="planning-note">Weekly and 30-day page-view goals derive from the daily goal (×7 and ×30). Unique-visitor goals account for repeat visitors (×6 and ×24).</p>' +
       '</section>' +
-      '<section class="card settings-card searchable" data-sections="settings" data-search="SADC audience country Malawi Zambia Tanzania South Africa Mozambique Zimbabwe Botswana Namibia Lesotho Eswatini Angola Congo Madagascar Mauritius Seychelles Comoros"><h2>Audience planning mix</h2><p>Proposed target audience distribution for campaign planning only. Actual visitor-country reporting remains unavailable until a trusted country-code source is configured.</p><div class="country-target-list">' + countryRows + '</div></section>' +
-      '<section class="card settings-card searchable" data-sections="settings" data-search="traffic reporting live visitors popular pages devices source"><h2>Traffic and reporting guidance</h2><p>Live visitors are actual anonymous visitors active in the last five minutes. The count can be zero and is not artificially fluctuated or capped at 5,213.</p>' +
+      '<section class="card settings-card searchable" data-sections="settings" data-search="audience planning mix country Malawi South Africa Zambia Rwanda Botswana"><h2>Top 10 Audience Planning Mix</h2><p>Planning targets only, not measured visitor locations. The five core countries share 70%; five other countries rotate every 15–20 seconds.</p><div class="country-target-list" data-country-mix="list"></div></section>' +
+      '<section class="card settings-card searchable" data-sections="settings" data-search="traffic reporting live visitors popular pages devices source"><h2>Traffic and reporting guidance</h2><p>Live visitors are actual anonymous visitors active in the last five minutes. The count can be zero and is never artificially increased.</p>' +
         '<p>Popular pages should come from collected page-view paths. The current public site uses sections such as Services, About and Contact within the homepage; fragments are normalized away, so don’t assign those sections invented page-view totals.</p>' +
         '<p>Device planning mix: ' + escapeHtml(window.ByteZoneAnalyticsHelpers.devicePlanningTargets().map((item) => item.name + " " + item.share + "%").join(" · ")) + '.</p>' +
         '<p>Revenue trend indicators should compare actual recorded periods. The requested 78% growth / 22% decline split is a scenario assumption, not live financial performance.</p></section>';
@@ -375,6 +417,11 @@
       blue: { navy: "#0a1633", gold: "#e8b84b" },
       teal: { navy: "#0b3440", gold: "#63d8c5" },
       violet: { navy: "#2b1d4b", gold: "#c5a5ff" },
+      "sky-blue": { navy: "#155e9e", gold: "#7dd3fc" },
+      "light-green": { navy: "#285c3a", gold: "#a3e635" },
+      sunset: { navy: "#7c2d12", gold: "#fdba74" },
+      "rose-gold": { navy: "#7f1d3f", gold: "#f4a8b7" },
+      "royal-purple": { navy: "#4c1d95", gold: "#c4b5fd" },
     };
     const accent = accents[appearance.accent] || accents.blue;
     const isDark = appearance.theme === "dark" ||
@@ -464,6 +511,7 @@
         loginGate.hidden = false;
         loginError.textContent = error.status === 401 ? "Your session expired. Please sign in again." : "Administrator access is required.";
         setLiveStatus("Sign-in required", true);
+        stopCountryMixRotation();
       } else {
         setLiveStatus("Refresh failed · retrying", true);
         if (error.message !== lastError) {
@@ -485,6 +533,7 @@
     dashboard.hidden = false;
     renderDashboard();
     startRefresh();
+    startCountryMixRotation();
   }
 
   function exportCsv() {
@@ -502,6 +551,11 @@
       ["Today's recorded money collected (MWK)", actualToday ? actualToday.posSalesMwk + actualToday.rentalPaymentsMwk : 0],
       ["Customer registrations", report.business.customerRegistrations],
       ["Repeat rental customers", report.business.repeatRentalCustomers],
+      ["Marketplace WhatsApp inquiry clicks (not sales)", report.traffic.marketInquiries.count],
+      ...report.traffic.marketInquiries.items.flatMap((item) => [
+        [item.productName + " listed price (MWK)", item.listedPriceMwk],
+        [item.productName + " WhatsApp inquiry clicks", item.inquiryClicks],
+      ]),
       ...report.business.posSales.products.map((item) => [item.name + " units sold", item.unitsSold]),
       [],
       ["Planning target (not actual)", "Goal"],
@@ -574,6 +628,7 @@
     try {
       await request("/api/auth/logout", { method: "POST" });
       stopRefresh();
+      stopCountryMixRotation();
       report = null;
       lastSnapshot = "";
       dashboard.hidden = true;

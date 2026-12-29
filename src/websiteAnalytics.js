@@ -1,5 +1,6 @@
 const { db } = require("./database");
 const { digest } = require("./security");
+const { getMarketProduct } = require("./marketCatalog");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 366;
@@ -108,11 +109,16 @@ function classifySource(host) {
 
 function normalizeEvent(event) {
   if (!event || typeof event !== "object" || Array.isArray(event)) invalid("Each event must be an object.");
-  const allowed = new Set(["type", "eventId", "visitorId", "sessionId", "path", "device", "referrerHost"]);
+  const allowed = new Set(["type", "eventId", "visitorId", "sessionId", "path", "device", "referrerHost", "productId"]);
   if (Object.keys(event).some((key) => !allowed.has(key))) invalid("An event contains unsupported fields.");
-  if (event.type !== "page_view") invalid("Only page_view events are accepted.");
+  if (!["page_view", "market_inquiry"].includes(event.type)) invalid("The analytics event type is invalid.");
+  if (event.type === "page_view" && Object.hasOwn(event, "productId")) {
+    invalid("Page-view events cannot include marketplace product data.");
+  }
   if (!devices.has(event.device)) invalid("The device category is invalid.");
   const referrerHost = normalizeSourceHost(event.referrerHost);
+  const marketProduct = event.type === "market_inquiry" ? getMarketProduct(event.productId) : null;
+  if (event.type === "market_inquiry" && !marketProduct) invalid("The marketplace product is invalid.");
   return {
     eventId: requireUuid(event.eventId, "The event ID"),
     visitorDigest: digest(`website-visitor:${requireUuid(event.visitorId, "The visitor ID")}`),
@@ -120,6 +126,10 @@ function normalizeEvent(event) {
     pagePath: normalizePath(event.path),
     sourceCategory: classifySource(referrerHost),
     deviceCategory: event.device,
+    eventType: event.type,
+    marketItemId: marketProduct ? event.productId : null,
+    marketItemName: marketProduct ? marketProduct.name : null,
+    listedPriceMwk: marketProduct ? marketProduct.listedPriceMwk : null,
   };
 }
 
@@ -128,7 +138,7 @@ function recordEvents(body, now = new Date()) {
     invalid("The collector accepts only an events array.");
   }
   if (!Array.isArray(body.events) || body.events.length < 1 || body.events.length > 20) {
-    invalid("Send between 1 and 20 page-view events per request.");
+    invalid("Send between 1 and 20 analytics events per request.");
   }
   const events = body.events.map(normalizeEvent);
   const occurredAt = now.toISOString();
@@ -139,8 +149,9 @@ function recordEvents(body, now = new Date()) {
   db.transaction(() => {
     const insert = db.prepare(`
       INSERT OR IGNORE INTO website_analytics_events
-        (event_id, visitor_digest, session_digest, page_path, source_category, device_category, country_code, occurred_at)
-      VALUES (?, ?, ?, ?, ?, ?, NULL, ?)
+        (event_id, visitor_digest, session_digest, page_path, source_category, device_category, country_code,
+         occurred_at, event_type, market_item_id, market_item_name, listed_price_mwk)
+      VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
     `);
     for (const event of pendingEvents) {
       accepted += insert.run(
@@ -151,6 +162,10 @@ function recordEvents(body, now = new Date()) {
         event.sourceCategory,
         event.deviceCategory,
         occurredAt,
+        event.eventType,
+        event.marketItemId,
+        event.marketItemName,
+        event.listedPriceMwk,
       ).changes;
     }
     if (accepted > 0) {
@@ -212,18 +227,18 @@ function getAnalyticsReport(query = {}, now = new Date()) {
   const trafficSummary = db.prepare(`
     SELECT COUNT(*) AS page_views, COUNT(DISTINCT visitor_digest) AS unique_visitors
     FROM website_analytics_events
-    WHERE occurred_at >= ? AND occurred_at < ?
+    WHERE event_type = 'page_view' AND occurred_at >= ? AND occurred_at < ?
   `).get(reportFrom, reportUntil);
   const liveVisitors = db.prepare(`
     SELECT COUNT(DISTINCT visitor_digest) AS count
     FROM website_analytics_events
-    WHERE occurred_at >= ?
+    WHERE event_type = 'page_view' AND occurred_at >= ?
   `).get(new Date(now.getTime() - 5 * 60 * 1000).toISOString()).count;
   const dailyRows = db.prepare(`
     SELECT substr(occurred_at, 1, 10) AS date,
       COUNT(*) AS page_views, COUNT(DISTINCT visitor_digest) AS unique_visitors
     FROM website_analytics_events
-    WHERE occurred_at >= ? AND occurred_at < ?
+    WHERE event_type = 'page_view' AND occurred_at >= ? AND occurred_at < ?
     GROUP BY substr(occurred_at, 1, 10)
     ORDER BY date
   `).all(reportFrom, reportUntil);
@@ -265,18 +280,25 @@ function getAnalyticsReport(query = {}, now = new Date()) {
   }
   const sourceRows = db.prepare(`
     SELECT source_category, COUNT(*) AS page_views
-    FROM website_analytics_events WHERE occurred_at >= ? AND occurred_at < ?
+    FROM website_analytics_events WHERE event_type = 'page_view' AND occurred_at >= ? AND occurred_at < ?
     GROUP BY source_category ORDER BY page_views DESC
   `).all(reportFrom, reportUntil);
   const deviceRows = db.prepare(`
     SELECT device_category, COUNT(*) AS page_views
-    FROM website_analytics_events WHERE occurred_at >= ? AND occurred_at < ?
+    FROM website_analytics_events WHERE event_type = 'page_view' AND occurred_at >= ? AND occurred_at < ?
     GROUP BY device_category ORDER BY page_views DESC
   `).all(reportFrom, reportUntil);
   const pageRows = db.prepare(`
     SELECT page_path, COUNT(*) AS page_views, COUNT(DISTINCT visitor_digest) AS unique_visitors
-    FROM website_analytics_events WHERE occurred_at >= ? AND occurred_at < ?
+    FROM website_analytics_events WHERE event_type = 'page_view' AND occurred_at >= ? AND occurred_at < ?
     GROUP BY page_path ORDER BY page_views DESC, page_path ASC LIMIT 10
+  `).all(reportFrom, reportUntil);
+  const marketInquiryRows = db.prepare(`
+    SELECT market_item_id, market_item_name, listed_price_mwk, COUNT(*) AS inquiry_clicks
+    FROM website_analytics_events
+    WHERE event_type = 'market_inquiry' AND occurred_at >= ? AND occurred_at < ?
+    GROUP BY market_item_id, market_item_name, listed_price_mwk
+    ORDER BY inquiry_clicks DESC, market_item_name ASC
   `).all(reportFrom, reportUntil);
   const registrations = db.prepare(`
     SELECT COUNT(*) AS count FROM users
@@ -357,6 +379,15 @@ function getAnalyticsReport(query = {}, now = new Date()) {
       sources: countBy(sourceRows, "source_category").map(({ source_category, pageViews }) => ({ source: source_category, pageViews })),
       devices: countBy(deviceRows, "device_category").map(({ device_category, pageViews }) => ({ device: device_category, pageViews })),
       pages: pageRows.map((row) => ({ path: row.page_path, pageViews: row.page_views, uniqueVisitors: row.unique_visitors })),
+      marketInquiries: {
+        count: marketInquiryRows.reduce((sum, row) => sum + row.inquiry_clicks, 0),
+        items: marketInquiryRows.map((row) => ({
+          productId: row.market_item_id,
+          productName: row.market_item_name,
+          listedPriceMwk: row.listed_price_mwk,
+          inquiryClicks: row.inquiry_clicks,
+        })),
+      },
       countries: {
         status: "unavailable",
         reason: "No trusted country data source is configured.",

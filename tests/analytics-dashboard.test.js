@@ -25,6 +25,7 @@ test("website privacy settings open from the navigation menu in local preview wi
     readyState: "complete",
     body: { appendChild(child) { this.notice = child; } },
     getElementById(id) { return id === "navLinks" ? navLinks : null; },
+    addEventListener() {},
     createElement() {
       return {
         attributes: {},
@@ -40,7 +41,7 @@ test("website privacy settings open from the navigation menu in local preview wi
   const window = {
     location: { protocol: "http:", port: "5500", pathname: "/" },
     localStorage: {
-      getItem(key) { return key === "bzc.website-analytics-consent" ? "accepted" : null; },
+      getItem(key) { return key === "bzc.website-analytics-consent-v2" ? "accepted" : null; },
       setItem() {},
       removeItem() {},
     },
@@ -58,6 +59,7 @@ test("website privacy settings open from the navigation menu in local preview wi
   assert.equal(navLinks.children.length, 1);
   const settingsButton = navLinks.children[0].child;
   assert.equal(settingsButton.className, "theme-toggle website-analytics-preferences");
+  assert.match(document.body.notice.innerHTML, /marketplace WhatsApp inquiry tracking/);
   listeners.get("click")();
   assert.equal(document.body.notice.hidden, false);
   assert.equal(fetchCalls, 0);
@@ -97,14 +99,26 @@ test("default business target figures use MWK and remain separate from reporting
   assert.equal(settings.appearance.theme, "system");
 });
 
-test("SADC country audience goals total 100 percent and dominate the proposed target mix", () => {
-  const countries = countryPlanningTargets();
-  const sadcCountries = new Set(["MW", "ZM", "TZ", "ZA", "MZ", "ZW", "BW", "NA", "LS", "SZ", "AO", "CD", "MG", "MU", "SC", "KM"]);
+test("rotating audience planning targets keep five countries fixed at 70 percent and cover all countries", () => {
+  const coreCodes = ["MW", "ZA", "ZM", "RW", "BW"];
+  const firstPage = countryPlanningTargets(0);
+  const nextPage = countryPlanningTargets(5);
+  const rotatingCodes = new Set();
 
-  assert.equal(countries.reduce((sum, item) => sum + item.share, 0), 100);
-  assert.equal(countries.filter((item) => sadcCountries.has(item.code)).reduce((sum, item) => sum + item.share, 0), 100);
-  assert.equal(countries.length, 16);
-  assert.equal(countries.find((item) => item.code === "MW").share, 50);
+  assert.equal(firstPage.length, 10);
+  assert.equal(firstPage.reduce((sum, item) => sum + item.share, 0), 100);
+  assert.deepEqual(firstPage.slice(0, 5).map((item) => item.code), coreCodes);
+  assert.ok(firstPage.slice(0, 5).every((item) => item.share === 14));
+  assert.ok(firstPage.slice(5).every((item) => item.share === 6));
+  assert.deepEqual(nextPage.slice(0, 5).map((item) => item.code), coreCodes);
+  assert.notDeepEqual(nextPage.slice(5).map((item) => item.code), firstPage.slice(5).map((item) => item.code));
+
+  for (let offset = 0; offset < 200; offset += 5) {
+    for (const country of countryPlanningTargets(offset).slice(5)) rotatingCodes.add(country.code);
+  }
+
+  assert.equal(rotatingCodes.size, 190);
+  assert.equal(new Set([...coreCodes, ...rotatingCodes]).size, 195);
 });
 
 test("device planning mix totals 100 percent and is distinct from observed devices", () => {
@@ -128,4 +142,13 @@ test("local settings parsing validates known options and safely falls back for m
   assert.equal(parseSettings(JSON.stringify({
     targets: { dailyPageViews: 100, dailyUniqueVisitors: 101 },
   })).targets.dailyUniqueVisitors, 900);
+});
+
+test("local settings preserve all five added color themes", () => {
+  for (const accent of ["sky-blue", "light-green", "sunset", "rose-gold", "royal-purple"]) {
+    assert.equal(
+      parseSettings(JSON.stringify({ appearance: { accent } })).appearance.accent,
+      accent
+    );
+  }
 });

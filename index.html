@@ -28,7 +28,7 @@
         manager.async = true;
         document.head.appendChild(manager);
         const analytics = document.createElement("script");
-        analytics.src = `${assetBase}website-analytics.js`;
+        analytics.src = `${assetBase}website-analytics.js?v=20261230`;
         analytics.async = true;
         document.head.appendChild(analytics);
       })();
@@ -680,7 +680,7 @@
                 <p>${product.description}</p>
                 <div class="market-price">${product.price}</div>
                 <ul class="product-features">${product.features.map(feature => `<li>${feature}</li>`).join('')}</ul>
-                <div class="market-cta"><a class="btn btn-green" href="${marketContactUrl(product, 'pre-order')}" target="_blank" rel="noopener noreferrer">Pre-order</a><a class="btn btn-outline" href="${marketContactUrl(product, 'request a quote for')}" target="_blank" rel="noopener noreferrer">Request quote</a></div>
+                <div class="market-cta"><a class="btn btn-green" data-market-buy="${product.id}" href="${marketContactUrl(product, 'buy')}" target="_blank" rel="noopener noreferrer">Buy on WhatsApp</a><a class="btn btn-outline" href="${marketContactUrl(product, 'request a quote for')}" target="_blank" rel="noopener noreferrer">Request quote</a></div>
               </div>
             `;
             grid.appendChild(card);

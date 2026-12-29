@@ -2,7 +2,7 @@
   "use strict";
 
   function initializeWebsiteAnalytics() {
-    const consentKey = "bzc.website-analytics-consent";
+    const consentKey = "bzc.website-analytics-consent-v2";
     const visitorKey = "bzc.website-analytics-visitor";
     const sessionKey = "bzc.website-analytics-session";
     const pagePath = window.location.pathname;
@@ -30,19 +30,21 @@
     notice.setAttribute("role", "region");
     notice.setAttribute("aria-label", "Website analytics privacy choices");
     notice.innerHTML =
-      '<p>Allow anonymous page analytics to help improve ByteZoneConnect. It uses random first-party IDs and does not store raw IP addresses, account details, or full referrer URLs.</p>' +
+      '<p>Allow anonymous page analytics and marketplace WhatsApp inquiry tracking to help improve ByteZoneConnect. Inquiry tracking records the product and its listed price, but not whether a sale was completed. Random first-party IDs are used; raw IP addresses, account details, and full referrer URLs are not stored.</p>' +
       '<div class="website-analytics-consent-actions">' +
-        '<button type="button" data-choice="accept">Allow anonymous analytics</button>' +
+        '<button type="button" data-choice="accept">Allow anonymous analytics and inquiries</button>' +
         '<button type="button" data-choice="decline">Decline</button>' +
       "</div>";
     document.body.appendChild(notice);
 
     let consent = null;
     let csrfToken = "";
-    let queuedEvent = null;
+    let queuedEvents = [];
     let sendTimer = null;
     let pageHideHandler = null;
     let trackingStarted = false;
+    let visitorId = "";
+    let sessionId = "";
     const privacySignal = navigator.globalPrivacyControl === true ||
       navigator.doNotTrack === "1" || window.doNotTrack === "1";
     if (privacySignal) {
@@ -112,6 +114,41 @@
       }
     }
 
+    function scheduleFlush(delay) {
+      if (sendTimer !== null) window.clearTimeout(sendTimer);
+      sendTimer = window.setTimeout(() => {
+        sendTimer = null;
+        void flush(false);
+      }, delay);
+    }
+
+    function trackMarketInquiry(productId) {
+      if (!trackingEnabled || consent !== "accepted" || privacySignal) return;
+      if (!trackingStarted) void startTracking();
+      if (!visitorId || !sessionId || typeof productId !== "string" || !/^[a-z0-9-]{1,64}$/.test(productId)) return;
+      try {
+        queuedEvents.push({
+          type: "market_inquiry",
+          eventId: createId(),
+          visitorId,
+          sessionId,
+          path: pagePath,
+          device: getDeviceCategory(),
+          referrerHost: getReferrerHost(),
+          productId,
+        });
+        if (csrfToken) {
+          if (sendTimer !== null) window.clearTimeout(sendTimer);
+          sendTimer = null;
+          void flush(false);
+        } else {
+          scheduleFlush(0);
+        }
+      } catch (error) {
+        console.warn("Marketplace inquiry analytics could not be queued.", error);
+      }
+    }
+
     async function getCsrfToken() {
       const response = await fetch("/api/csrf", { credentials: "include" });
       if (!response.ok) throw new Error("The website analytics service is unavailable.");
@@ -123,9 +160,8 @@
     }
 
     async function flush(keepalive) {
-      if (!queuedEvent || consent !== "accepted" || !csrfToken) return;
-      const event = queuedEvent;
-      queuedEvent = null;
+      if (!queuedEvents.length || consent !== "accepted" || !csrfToken) return;
+      const events = queuedEvents.splice(0, 20);
       try {
         const response = await fetch("/api/analytics/events", {
           method: "POST",
@@ -135,19 +171,17 @@
             "Content-Type": "application/json",
             "X-CSRF-Token": csrfToken,
           },
-          body: JSON.stringify({ events: [event] }),
+          body: JSON.stringify({ events }),
         });
         if (!response.ok) throw new Error(`Analytics event collection failed (${response.status}).`);
         await response.json();
-        sendTimer = null;
-        if (pageHideHandler) window.removeEventListener("pagehide", pageHideHandler);
-        pageHideHandler = null;
+        if (queuedEvents.length) scheduleFlush(0);
       } catch (error) {
-        if (consent === "accepted" && !queuedEvent) {
-          queuedEvent = event;
-          sendTimer = window.setTimeout(() => { void flush(false); }, 30000);
+        if (consent === "accepted") {
+          queuedEvents = events.concat(queuedEvents);
+          if (sendTimer === null) scheduleFlush(30000);
         }
-        console.warn("Anonymous page-view analytics could not be sent.", error);
+        console.warn("Anonymous website analytics could not be sent.", error);
       }
     }
 
@@ -157,7 +191,9 @@
       sendTimer = null;
       if (pageHideHandler) window.removeEventListener("pagehide", pageHideHandler);
       pageHideHandler = null;
-      queuedEvent = null;
+      queuedEvents = [];
+      visitorId = "";
+      sessionId = "";
       try {
         window.localStorage.removeItem(visitorKey);
         window.sessionStorage.removeItem(sessionKey);
@@ -170,9 +206,9 @@
       if (!trackingEnabled || trackingStarted || consent !== "accepted" || privacySignal) return;
       trackingStarted = true;
       try {
-        const visitorId = getId(window.localStorage, visitorKey);
-        const sessionId = getId(window.sessionStorage, sessionKey);
-        queuedEvent = {
+        visitorId = getId(window.localStorage, visitorKey);
+        sessionId = getId(window.sessionStorage, sessionKey);
+        queuedEvents.push({
           type: "page_view",
           eventId: createId(),
           visitorId,
@@ -180,19 +216,21 @@
           path: pagePath,
           device: getDeviceCategory(),
           referrerHost: getReferrerHost(),
-        };
+        });
         await getCsrfToken();
         if (!trackingStarted || consent !== "accepted") return;
-        sendTimer = window.setTimeout(() => { void flush(false); }, 15000);
+        scheduleFlush(queuedEvents.some((event) => event.type === "market_inquiry") ? 0 : 15000);
         pageHideHandler = () => {
           if (sendTimer !== null) window.clearTimeout(sendTimer);
           sendTimer = null;
           void flush(true);
         };
-        window.addEventListener("pagehide", pageHideHandler, { once: true });
+        window.addEventListener("pagehide", pageHideHandler);
       } catch (error) {
         trackingStarted = false;
-        queuedEvent = null;
+        queuedEvents = [];
+        visitorId = "";
+        sessionId = "";
         console.warn("Anonymous website analytics could not be initialized.", error);
       }
     }
@@ -216,6 +254,10 @@
     });
     notice.querySelectorAll("button[data-choice]").forEach((button) => {
       button.addEventListener("click", () => setConsent(button.dataset.choice === "accept" ? "accepted" : "declined"));
+    });
+    document.addEventListener("click", (event) => {
+      const buyLink = event.target?.closest?.("[data-market-buy]");
+      if (buyLink) trackMarketInquiry(buyLink.dataset.marketBuy);
     });
 
     consent = privacySignal ? "declined" : readConsent();

@@ -56,6 +56,7 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   const publicInquiryMigration = db.prepare("SELECT name FROM schema_migrations WHERE name = ?").get("004_public_inquiries.sql");
   assert.ok(publicInquiryMigration);
   assert.ok(db.prepare("SELECT name FROM schema_migrations WHERE name = ?").get("005_website_analytics.sql"));
+  assert.ok(db.prepare("SELECT name FROM schema_migrations WHERE name = ?").get("006_market_inquiry_analytics.sql"));
   const today = new Date().toISOString().slice(0, 10);
   const initialAnalytics = getAnalyticsReport({ from: today, to: today });
   assert.equal(initialAnalytics.traffic.status, "not_collected");
@@ -65,7 +66,7 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   assert.equal(initialAnalytics.traffic.countries.status, "unavailable");
   assert.deepEqual(
     db.prepare("PRAGMA table_info(website_analytics_events)").all().map((column) => column.name),
-    ["event_id", "visitor_digest", "session_digest", "page_path", "source_category", "device_category", "country_code", "occurred_at"],
+    ["event_id", "visitor_digest", "session_digest", "page_path", "source_category", "device_category", "country_code", "occurred_at", "event_type", "market_item_id", "market_item_name", "listed_price_mwk"],
   );
   assert.deepEqual(
     db.prepare("PRAGMA table_info(public_inquiries)").all().map((column) => column.name),
@@ -190,6 +191,44 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   });
   assert.equal(collectedEvents.response.status, 202);
   assert.deepEqual(collectedEvents.body, { accepted: 4, received: 4 });
+  const marketInquiryEvent = {
+    type: "market_inquiry",
+    eventId: crypto.randomUUID(),
+    visitorId: crypto.randomUUID(),
+    sessionId: crypto.randomUUID(),
+    path: "/",
+    device: "desktop",
+    referrerHost: "",
+    productId: "laptop-1",
+  };
+  const collectedMarketInquiry = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [marketInquiryEvent] },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.deepEqual(collectedMarketInquiry.body, { accepted: 1, received: 1 });
+  assert.deepEqual(
+    db.prepare("SELECT event_type, market_item_id, market_item_name, listed_price_mwk FROM website_analytics_events WHERE event_id = ?")
+      .get(marketInquiryEvent.eventId),
+    {
+      event_type: "market_inquiry",
+      market_item_id: "laptop-1",
+      market_item_name: "Dell Latitude 5430",
+      listed_price_mwk: 1650000,
+    },
+  );
+  const invalidMarketInquiry = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [{ ...marketInquiryEvent, eventId: crypto.randomUUID(), productId: "not-a-market-product" }] },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.equal(invalidMarketInquiry.response.status, 400);
+  const clientPricedInquiry = await call("/api/analytics/events", {
+    method: "POST",
+    body: { events: [{ ...marketInquiryEvent, eventId: crypto.randomUUID(), listedPriceMwk: 1 }] },
+    requestOrigin: "https://bytezone.example",
+  });
+  assert.equal(clientPricedInquiry.response.status, 400);
   const duplicateEvents = await call("/api/analytics/events", {
     method: "POST",
     body: { events: [trackedEvents[0]] },
@@ -456,9 +495,20 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   assert.equal(trafficReport.body.traffic.status, "partial");
   assert.equal(trafficReport.body.traffic.pageViews, 4);
   assert.equal(trafficReport.body.traffic.uniqueVisitors, 2);
+  assert.equal(trafficReport.body.traffic.liveVisitors, 2);
   assert.equal(trafficReport.body.traffic.liveVisitorsStatus, "collected");
   assert.equal(trafficReport.body.traffic.daily[0].pageViews, 4);
   assert.equal(trafficReport.body.traffic.daily[0].uniqueVisitors, 2);
+  assert.equal(trafficReport.body.traffic.sources.reduce((sum, row) => sum + row.pageViews, 0), 4);
+  assert.equal(trafficReport.body.traffic.devices.reduce((sum, row) => sum + row.pageViews, 0), 4);
+  assert.equal(trafficReport.body.traffic.pages.reduce((sum, row) => sum + row.pageViews, 0), 4);
+  assert.equal(trafficReport.body.traffic.marketInquiries.count, 1);
+  assert.deepEqual(trafficReport.body.traffic.marketInquiries.items, [{
+    productId: "laptop-1",
+    productName: "Dell Latitude 5430",
+    listedPriceMwk: 1650000,
+    inquiryClicks: 1,
+  }]);
   assert.deepEqual(trafficReport.body.traffic.sources.map((row) => row.source).sort(), ["direct", "search", "social"]);
   assert.deepEqual(trafficReport.body.traffic.devices.map((row) => row.device).sort(), ["desktop", "mobile", "tablet"]);
   assert.deepEqual(trafficReport.body.traffic.countries.values, []);
@@ -666,7 +716,7 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   await migrate();
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM sales").get().count, 1);
 
-  for (let index = 0; index < 56; index += 1) {
+  for (let index = 0; index < 53; index += 1) {
     const duplicate = await call("/api/analytics/events", {
       method: "POST",
       body: { events: [trackedEvents[0]] },
@@ -682,7 +732,7 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   });
   assert.equal(rateLimitedEvents.response.status, 429);
   const futureRetentionCheck = new Date(Date.now() + (retentionDays + 1) * 24 * 60 * 60 * 1000);
-  assert.equal(cleanupExpiredAnalytics(futureRetentionCheck), 4);
+  assert.equal(cleanupExpiredAnalytics(futureRetentionCheck), 5);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM website_analytics_events").get().count, 0);
   assert.ok(db.prepare("SELECT value FROM website_analytics_metadata WHERE key = 'collection_started_at'").get());
   const inventory = await call("/api/inventory");
