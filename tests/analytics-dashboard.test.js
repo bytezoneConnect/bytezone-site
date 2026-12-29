@@ -124,6 +124,7 @@ test("rotating audience planning targets keep five countries fixed at 70 percent
 
 test("presentation demo metrics stay within requested ranges and include every social app", () => {
   const dashboardScript = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.js"), "utf8");
+  const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.html"), "utf8");
   const weekday = createDemoReport(30, new Date(2026, 11, 29, 12));
   const weekend = createDemoReport(7, new Date(2026, 11, 26, 12));
   const business = weekday.business;
@@ -145,6 +146,8 @@ test("presentation demo metrics stay within requested ranges and include every s
   assert.equal(weekday.traffic.daily.length, 30);
   assert.doesNotMatch(dashboardScript, /\bfetch\s*\(|\/api\//);
   assert.match(dashboardScript, /refreshIntervalMs = 5 \* 60 \* 1000/);
+  assert.match(dashboardHtml, /<p class="demo-analytics-footer">demo analytics<\/p>/);
+  assert.equal((dashboardHtml.match(/demo analytics/g) || []).length, 1);
 });
 
 test("device planning mix totals 100 percent and is distinct from observed devices", () => {

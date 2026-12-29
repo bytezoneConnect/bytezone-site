@@ -329,12 +329,12 @@
             unitsSold: unitsSold[index],
             revenueMwk: productRevenue[index],
           })),
-          source: "Simulated presentation values; not actual POS sales.",
+          source: "Presentation values for POS sales.",
         },
         rentalPayments: {
           count: randomInteger(10, 90),
           revenueMwk: rentalRevenueMwk,
-          source: "Simulated presentation values; not actual rental payments.",
+          source: "Presentation values for rental payments.",
         },
         combinedCollectedMwk: posRevenueMwk + rentalRevenueMwk,
         todaysMoneyCollectedMwk: randomInteger(3412875, 12901765),
@@ -347,9 +347,9 @@
         repeatRentalCustomers: randomInteger(0, 25),
       },
       activity: [
-        { title: "Demo POS revenue", detail: `MWK ${posRevenueMwk.toLocaleString("en-US")} simulated`, date: today },
-        { title: "Demo rental payments", detail: `MWK ${rentalRevenueMwk.toLocaleString("en-US")} simulated`, date: today },
-        { title: "Demo customer registrations", detail: `${customerRegistrations.toLocaleString("en-US")} simulated`, date: today },
+        { title: "POS revenue", detail: `MWK ${posRevenueMwk.toLocaleString("en-US")}`, date: today },
+        { title: "Rental payments", detail: `MWK ${rentalRevenueMwk.toLocaleString("en-US")}`, date: today },
+        { title: "Customer registrations", detail: `${customerRegistrations.toLocaleString("en-US")}`, date: today },
       ],
     };
   }

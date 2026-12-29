@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a1633">
   <meta name="robots" content="noindex, nofollow">
-  <title>ByteZoneConnect Analytics · Presentation Demo</title>
+  <title>ByteZoneConnect Analytics</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -100,6 +100,7 @@
     .export-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
     .dashboard-grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 16px; align-items: stretch; transition: opacity .24s ease; }
     .dashboard-grid.demo-refreshing { opacity: .58; }
+    .demo-analytics-footer { margin: 18px 2px 0; color: #8b8e95; font-size: 9px; line-height: 1.4; text-align: right; text-transform: none; }
     .card { position: relative; isolation: isolate; min-width: 0; overflow: hidden; border: 1px solid rgba(23,40,67,.045); border-radius: 12px; background: white; box-shadow: var(--shadow); transition: transform .2s,box-shadow .2s; }
     .card::after { position: absolute; z-index: 0; right: 12px; bottom: 10px; width: 96px; height: 96px; background: url("../images/97.png") center / contain no-repeat; content: ""; opacity: .18; pointer-events: none; }
     .card > * { position: relative; z-index: 1; }
@@ -306,7 +307,7 @@
   </style>
 </head>
 <body>
-  <section class="login-screen" id="loginGate" hidden aria-label="Presentation demo"></section>
+  <section class="login-screen" id="loginGate" hidden></section>
 
   <div class="dashboard-shell" id="dashboard">
     <div class="mobile-scrim" id="mobileScrim"></div>
@@ -342,7 +343,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg><span class="nav-label">Settings</span>
         </button>
       </nav>
-      <div class="sidebar-foot">Presentation demo<br>Mock data only · no API</div>
+      <div class="sidebar-foot">Analytics Center<br>Dashboard workspace</div>
     </aside>
     <main class="workspace" id="workspace">
       <header class="topbar">
@@ -363,7 +364,7 @@
           <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option>
         </select>
         <div class="profile"><img class="avatar" src="../images/97.png" alt="" aria-hidden="true"><span class="profile-name" id="adminName">Administrator</span></div>
-        <button class="logout-button" id="logoutButton" type="button">Refresh Demo</button>
+        <button class="logout-button" id="logoutButton" type="button">Refresh</button>
       </header>
       <div class="main-content">
         <div class="page-heading">
@@ -376,6 +377,7 @@
         </div>
         <div class="dashboard-grid" id="dashboardGrid"></div>
         <div class="settings-grid" id="settingsGrid" hidden></div>
+        <p class="demo-analytics-footer">demo analytics</p>
       </div>
     </main>
   </div>

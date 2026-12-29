@@ -5,13 +5,13 @@
   const dashboard = document.getElementById("dashboard");
   const charts = {};
   const sectionHeadings = {
-    overview: ["Business Overview", "Presentation demo · all figures are simulated and refresh every five minutes."],
-    traffic: ["Website Traffic", "Simulated page views, visitors, sources, pages, devices and audience planning mix."],
-    sales: ["Sales and Revenue", "Simulated revenue values for presentation; not actual transactions."],
-    products: ["Products", "Simulated product performance for presentation."],
-    customers: ["Customer Growth", "Simulated customer and rental metrics for presentation."],
-    activity: ["Recent Activity", "Sample activity generated locally for this presentation."],
-    social: ["Social App Revenue", "Simulated platform revenue in MWK; demo values refresh every five minutes."],
+    overview: ["Business Overview", "A clear view of your business performance and operations."],
+    traffic: ["Website Traffic", "Page views, visitors, sources, pages, devices and audience planning mix."],
+    sales: ["Sales and Revenue", "Revenue overview for POS sales and rental payments."],
+    products: ["Products", "Product units and revenue performance."],
+    customers: ["Customer Growth", "Customer registrations and repeat rental-customer counts."],
+    activity: ["Recent Activity", "Latest business activity."],
+    social: ["Social App Revenue", "Revenue overview for major social platforms in MWK."],
     settings: ["Themes and Settings", "Personalize this presentation and manage local planning targets."],
   };
   const palette = ["#0a1633", "#4169a1", "#e8b84b", "#21a366", "#a9b5c5"];
@@ -41,7 +41,7 @@
     report = window.ByteZoneAnalyticsHelpers.createDemoReport(Number(selectedDays));
     lastSnapshot = JSON.stringify(report);
     document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
-    setLiveStatus(`Demo data · refreshes every ${refreshIntervalLabel}`, false);
+    setLiveStatus(`Updated · refreshes every ${refreshIntervalLabel}`, false);
     return report;
   }
 
@@ -68,14 +68,14 @@
     const devicePlanningText = window.ByteZoneAnalyticsHelpers.devicePlanningTargets()
       .map((item) => item.name + " " + item.share + "%").join(" · ");
     const kpis = [
-      ["Page views", rangeCount(traffic.pageViews), "Simulated presentation value", "traffic"],
-      ["Unique visitors", rangeCount(traffic.uniqueVisitors), "Simulated presentation value", "traffic"],
-      ["Live visitors", countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus), "Simulated · weekend demo is fixed at 20,000", "traffic"],
-      ["POS sales revenue", money(business.posSales.revenueMwk), "Simulated presentation revenue", "sales"],
-      ["Rental payments", money(business.rentalPayments.revenueMwk), "Simulated presentation revenue", "sales"],
-      ["Customer registrations", business.customerRegistrations.toLocaleString("en-US"), "Simulated presentation value", "customers"],
-      ["Today's money collected", money(actualMoneyToday), "Simulated presentation value", "sales"],
-      ["Microsoft Revenue", "$" + business.microsoftRevenueUsd.toLocaleString("en-US"), "Simulated · USD only", "sales"],
+      ["Page views", rangeCount(traffic.pageViews), "Current period page views", "traffic"],
+      ["Unique visitors", rangeCount(traffic.uniqueVisitors), "Distinct visitor count", "traffic"],
+      ["Live visitors", countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus), "Unique visitors active on the current display", "traffic"],
+      ["POS sales revenue", money(business.posSales.revenueMwk), "POS revenue for the current period", "sales"],
+      ["Rental payments", money(business.rentalPayments.revenueMwk), "Rental revenue for the current period", "sales"],
+      ["Customer registrations", business.customerRegistrations.toLocaleString("en-US"), "Customer registrations", "customers"],
+      ["Today's money collected", money(actualMoneyToday), "Collected revenue today", "sales"],
+      ["Microsoft Revenue", "$" + business.microsoftRevenueUsd.toLocaleString("en-US"), "Revenue in USD", "sales"],
     ].map(([label, value, detail, section]) =>
       '<article class="card kpi-card searchable" data-sections="overview,' + section + '" data-search="' + label.toLowerCase() + '">' +
         '<div class="kpi-top"><span class="kpi-label">' + label + '</span><span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V4m0 16h18"/><path d="m6 15 4-4 3 2 6-7"/></svg></span></div>' +
@@ -84,7 +84,7 @@
 
     const trafficChart = traffic.status === "expired"
       ? '<p class="analytics-empty" role="status">' + escapeHtml(trafficNotice || "No page views were recorded in this period.") + "</p>"
-      : '<div class="chart-area"><canvas id="trafficTrend" aria-label="Simulated daily page views and unique visitors"></canvas></div>';
+      : '<div class="chart-area"><canvas id="trafficTrend" aria-label="Daily page views and unique visitors"></canvas></div>';
     const sourceChart = traffic.pageViews
       ? '<div class="chart-area donut-area"><canvas id="trafficSources" aria-label="Traffic sources"></canvas></div>'
       : '<p class="analytics-empty" role="status">No traffic-source breakdown is available for this period yet.</p>';
@@ -108,7 +108,7 @@
       '<div class="feed-row"><span class="feed-icon" aria-hidden="true">•</span><span class="feed-copy"><strong>' + escapeHtml(item.title) +
       "</strong><span>" + escapeHtml(item.detail) + '</span></span><span class="feed-time">' + escapeHtml(item.date) + "</span></div>"
     ).join("") || '<p class="analytics-empty">No business activity recorded in this period.</p>';
-    const businessChart = '<div class="chart-area"><canvas id="revenueTrend" aria-label="Simulated daily POS sales and rental payments"></canvas></div>';
+    const businessChart = '<div class="chart-area"><canvas id="revenueTrend" aria-label="Daily POS sales and rental payments"></canvas></div>';
     const revenueMixChart = business.posSales.revenueMwk || business.rentalPayments.revenueMwk
       ? '<div class="chart-area donut-area"><canvas id="revenueMix" aria-label="Recorded revenue by source"></canvas></div>'
       : '<p class="analytics-empty">No recorded revenue in this period yet.</p>';
@@ -119,39 +119,39 @@
 
     document.getElementById("dashboardGrid").innerHTML =
       '<div class="kpi-grid">' + kpis + "</div>" +
-      '<article class="card chart-card large searchable" data-sections="overview,traffic" data-search="website traffic visitors page views daily trend demo"><div class="card-heading"><div><h2>Website Traffic · Demo</h2><p>Simulated presentation values</p></div></div>' + trafficChart + "</article>" +
-      '<article class="card metric-card small searchable" data-sections="overview,traffic" data-search="live visitors active demo"><h2>Live Visitors · Demo</h2><p class="subheading">Simulated presentation value</p><div class="stat-primary"><strong>' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div></article>" +
-      '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="traffic sources referral search social direct demo"><div class="card-heading"><div><h2>Traffic Sources · Demo</h2><p>Simulated source mix</p></div></div>' + sourceChart + "</article>" +
-      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="popular pages page views demo"><h2>Popular Pages · Demo</h2><p class="subheading">Simulated page metrics</p><div class="table-wrap"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + "</tbody></table></div></article>" +
-      '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="visitor devices mobile tablet desktop demo"><div class="card-heading"><div><h2>Visitor Devices · Demo</h2><p>Simulated device mix</p></div></div>' + deviceChart + '<p class="planning-note">Device planning mix · ' + escapeHtml(devicePlanningText) + '</p></article>' +
+      '<article class="card chart-card large searchable" data-sections="overview,traffic" data-search="website traffic visitors page views daily trend"><div class="card-heading"><div><h2>Website Traffic</h2><p>Daily page views and unique visitors</p></div></div>' + trafficChart + "</article>" +
+      '<article class="card metric-card small searchable" data-sections="overview,traffic" data-search="live visitors active"><h2>Live Visitors</h2><p class="subheading">Unique visitors active on the current display</p><div class="stat-primary"><strong>' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div></article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="traffic sources referral search social direct"><div class="card-heading"><div><h2>Traffic Sources</h2><p>Visitor source mix</p></div></div>' + sourceChart + "</article>" +
+      '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="popular pages page views"><h2>Popular Pages</h2><p class="subheading">Page views and unique visitors</p><div class="table-wrap"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + "</tbody></table></div></article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="visitor devices mobile tablet desktop"><div class="card-heading"><div><h2>Visitor Devices</h2><p>Device category mix</p></div></div>' + deviceChart + '<p class="planning-note">Device planning mix · ' + escapeHtml(devicePlanningText) + '</p></article>' +
       '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="audience planning mix country Malawi South Africa Zambia Rwanda Botswana"><h2>Top 10 Audience Planning Mix</h2><p class="subheading">Planning targets only · 5 core countries total 70%; 5 others rotate every 15–20 seconds.</p><div class="table-wrap"><table><thead><tr><th>Country</th><th>Target share</th></tr></thead><tbody data-country-mix="table"></tbody></table></div></article>' +
-      '<article class="card metric-card wide searchable" data-sections="overview,traffic,products" data-search="marketplace WhatsApp buy inquiry clicks listed price not completed sale demo"><h2>Marketplace WhatsApp inquiries · Demo</h2><p class="subheading">' + marketInquiries.count.toLocaleString("en-US") + ' simulated Buy-button clicks · inquiries only, not completed purchases or sales.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Listed price</th><th>WhatsApp inquiries</th></tr></thead><tbody>' + marketInquiryRows + "</tbody></table></div></article>" +
-      '<article class="card chart-card large searchable" data-sections="overview,sales" data-search="sales revenue rental payments collected demo"><div class="card-heading"><div><h2>Sales and Money Collected · Demo</h2><p>' + escapeHtml(business.posSales.source) + "</p></div></div>" + businessChart + "</article>" +
-      '<article class="card chart-card half searchable" data-sections="overview,sales" data-search="revenue mix POS sales rental payments demo"><div class="card-heading"><div><h2>Revenue by Source · Demo</h2><p>Simulated POS and rental mix</p></div></div>' + revenueMixChart + "</article>" +
-      '<article class="card chart-card half searchable" data-sections="overview,products,sales" data-search="products units sold top product mix demo"><div class="card-heading"><div><h2>Top Products · Demo</h2><p>Simulated share of units</p></div></div>' + productMixChart + "</article>" +
-      '<article class="card metric-card small searchable" data-sections="overview,sales" data-search="business revenue average sale rental payment demo"><h2>Business Totals · Demo</h2><p class="subheading">Simulated presentation values</p>' +
-        '<div class="stat-pair"><div class="stat-tile"><strong>' + money(business.posSales.revenueMwk) + '</strong><span>POS sales · ' + business.posSales.count.toLocaleString("en-US") + " simulated</span></div>" +
-        '<div class="stat-tile"><strong>' + money(business.rentalPayments.revenueMwk) + '</strong><span>Rental payments · ' + business.rentalPayments.count.toLocaleString("en-US") + " simulated</span></div></div>" +
-        '<div class="stat-primary"><strong>' + money(Math.round(business.posSales.averageSaleMwk)) + '</strong><span>Average demo POS sale</span></div>' +
-        '<div class="status-caption">Combined simulated money collected: ' + money(business.combinedCollectedMwk) + ".</div></article>" +
-      '<article class="card metric-card wide searchable" data-sections="overview,products,sales" data-search="best selling products units sold revenue demo"><h2>Products · Demo</h2><p class="subheading">' + business.posSales.productsSold.toLocaleString("en-US") + " simulated units</p><div class=\"table-wrap\"><table><thead><tr><th>Product</th><th>Units Sold</th><th>Revenue</th></tr></thead><tbody>" + productRows + "</tbody></table></div></article>" +
-      '<article class="card metric-card searchable" data-sections="overview,customers" data-search="customer registrations repeat rental customers demo"><h2>Customer Growth · Demo</h2><p class="subheading">Simulated customer metrics</p><div class="stat-primary"><strong>' + business.customerRegistrations.toLocaleString("en-US") + "</strong><span>registrations</span></div>" +
-        '<div class="stat-tile"><strong>' + repeatRentals + "</strong><span>Simulated repeat rental customers</span></div></article>" +
-      '<article class="card chart-card half searchable" data-sections="overview,customers" data-search="daily customer registration growth trend demo"><div class="card-heading"><div><h2>Customer Registrations · Demo</h2><p>Simulated new accounts by day</p></div></div><div class="chart-area"><canvas id="customerTrend" aria-label="Simulated daily customer registrations"></canvas></div></article>' +
-      '<article class="card metric-card wide searchable" data-sections="overview,social" data-search="social app revenue Facebook Instagram WhatsApp TikTok X Twitter YouTube demo"><h2>Social App Revenue · Demo</h2><p class="subheading">Simulated revenue values · MWK · each app is capped at MWK 123,000.</p><div class="table-wrap"><table><thead><tr><th>Social app</th><th>Demo revenue</th></tr></thead><tbody>' + socialRevenueRows + "</tbody></table></div></article>" +
-      '<article class="card metric-card wide searchable" data-sections="overview,activity" data-search="recent business activity demo"><h2>Recent Activity · Demo</h2><p class="subheading">Sample events generated locally for this presentation</p><div class="feed">' + activityRows + "</div></article>" +
-      '<article class="card metric-card full searchable" data-sections="overview,traffic,sales,customers" data-search="planning targets goals page views unique visitors POS revenue rentals registrations growth demo"><div class="card-heading"><div><h2>Planning targets</h2><p>Local planning assumptions, separate from simulated demo results.</p></div></div>' +
+      '<article class="card metric-card wide searchable" data-sections="overview,traffic,products" data-search="marketplace WhatsApp buy inquiry clicks listed price not completed sale"><h2>Marketplace WhatsApp inquiries</h2><p class="subheading">' + marketInquiries.count.toLocaleString("en-US") + ' Buy-button clicks · inquiries only, not completed purchases or sales.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Listed price</th><th>WhatsApp inquiries</th></tr></thead><tbody>' + marketInquiryRows + "</tbody></table></div></article>" +
+      '<article class="card chart-card large searchable" data-sections="overview,sales" data-search="sales revenue rental payments collected"><div class="card-heading"><div><h2>Sales and Money Collected</h2><p>' + escapeHtml(business.posSales.source) + "</p></div></div>" + businessChart + "</article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,sales" data-search="revenue mix POS sales rental payments"><div class="card-heading"><div><h2>Revenue by Source</h2><p>POS and rental mix</p></div></div>' + revenueMixChart + "</article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,products,sales" data-search="products units sold top product mix"><div class="card-heading"><div><h2>Top Products</h2><p>Share of units sold</p></div></div>' + productMixChart + "</article>" +
+      '<article class="card metric-card small searchable" data-sections="overview,sales" data-search="business revenue average sale rental payment"><h2>Business Totals</h2><p class="subheading">Revenue and payment summary</p>' +
+        '<div class="stat-pair"><div class="stat-tile"><strong>' + money(business.posSales.revenueMwk) + '</strong><span>POS sales · ' + business.posSales.count.toLocaleString("en-US") + " records</span></div>" +
+        '<div class="stat-tile"><strong>' + money(business.rentalPayments.revenueMwk) + '</strong><span>Rental payments · ' + business.rentalPayments.count.toLocaleString("en-US") + " confirmed</span></div></div>" +
+        '<div class="stat-primary"><strong>' + money(Math.round(business.posSales.averageSaleMwk)) + '</strong><span>Average POS sale</span></div>' +
+        '<div class="status-caption">Combined money collected: ' + money(business.combinedCollectedMwk) + ".</div></article>" +
+      '<article class="card metric-card wide searchable" data-sections="overview,products,sales" data-search="best selling products units sold revenue"><h2>Products</h2><p class="subheading">' + business.posSales.productsSold.toLocaleString("en-US") + " units sold</p><div class=\"table-wrap\"><table><thead><tr><th>Product</th><th>Units Sold</th><th>Revenue</th></tr></thead><tbody>" + productRows + "</tbody></table></div></article>" +
+      '<article class="card metric-card searchable" data-sections="overview,customers" data-search="customer registrations repeat rental customers"><h2>Customer Growth</h2><p class="subheading">Customer accounts and repeat rentals</p><div class="stat-primary"><strong>' + business.customerRegistrations.toLocaleString("en-US") + "</strong><span>registrations</span></div>" +
+        '<div class="stat-tile"><strong>' + repeatRentals + "</strong><span>Repeat rental customers</span></div></article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,customers" data-search="daily customer registration growth trend"><div class="card-heading"><div><h2>Customer Registrations</h2><p>New customer accounts by day</p></div></div><div class="chart-area"><canvas id="customerTrend" aria-label="Daily customer registrations"></canvas></div></article>' +
+      '<article class="card metric-card wide searchable" data-sections="overview,social" data-search="social app revenue Facebook Instagram WhatsApp TikTok X Twitter YouTube"><h2>Social App Revenue</h2><p class="subheading">Revenue values · MWK · each app is capped at MWK 123,000.</p><div class="table-wrap"><table><thead><tr><th>Social app</th><th>Revenue</th></tr></thead><tbody>' + socialRevenueRows + "</tbody></table></div></article>" +
+      '<article class="card metric-card wide searchable" data-sections="overview,activity" data-search="recent business activity"><h2>Recent Activity</h2><p class="subheading">Latest business activity</p><div class="feed">' + activityRows + "</div></article>" +
+      '<article class="card metric-card full searchable" data-sections="overview,traffic,sales,customers" data-search="planning targets goals page views unique visitors POS revenue rentals registrations growth"><div class="card-heading"><div><h2>Planning targets</h2><p>Local planning assumptions for the selected period.</p></div></div>' +
         '<div class="target-period-grid">' +
           '<div class="target-period"><strong>Daily target</strong><span>' + planningTargets.dailyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.dailyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
           '<div class="target-period"><strong>Weekly target</strong><span>' + planningTargets.weeklyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.weeklyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
           '<div class="target-period"><strong>30-day target</strong><span>' + planningTargets.monthlyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.monthlyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
         '</div><div class="target-business-grid">' +
-          '<div class="target-stat"><span>Today&#39;s demo money collected</span><strong>' + money(actualMoneyToday) + '</strong><span>Simulated presentation value.</span></div>' +
+          '<div class="target-stat"><span>Today&#39;s money collected</span><strong>' + money(actualMoneyToday) + '</strong><span>Current period total.</span></div>' +
           '<div class="target-stat"><span>Monthly POS sales target range</span><strong>' + money(settings.targets.monthlyPosRevenueMinMwk) + ' – ' + money(settings.targets.monthlyPosRevenueMaxMwk) + '</strong></div>' +
           '<div class="target-stat"><span>Monthly rental payment target</span><strong>' + money(settings.targets.monthlyRentalPaymentsMwk) + '</strong></div>' +
               '<div class="target-stat"><span>Monthly customer registration target</span><strong>' + settings.targets.monthlyCustomerRegistrations.toLocaleString("en-US") + '</strong></div>' +
               '<div class="target-stat"><span>Revenue movement scenario</span><strong>78% increasing · 22% decreasing</strong><span>Planning assumption, not measured financial performance.</span></div>' +
-        '</div><p class="planning-note">Targets and growth scenarios are planning assumptions only; all dashboard metrics are simulated presentation data.</p></article>';
+        '</div><p class="planning-note">Targets and growth scenarios are planning assumptions for presentation purposes.</p></article>';
 
     renderCharts();
     renderSettings();
@@ -270,8 +270,8 @@
       charts.revenue = new Chart(revenueCanvas, {
         type: "bar",
         data: { labels: report.business.daily.map((item) => item.date), datasets: [
-          { label: "Demo POS sales", data: report.business.daily.map((item) => item.posSalesMwk), backgroundColor: "#4169a1" },
-          { label: "Demo rental payments", data: report.business.daily.map((item) => item.rentalPaymentsMwk), backgroundColor: "#e8b84b" },
+          { label: "POS sales", data: report.business.daily.map((item) => item.posSalesMwk), backgroundColor: "#4169a1" },
+          { label: "Rental payments", data: report.business.daily.map((item) => item.rentalPaymentsMwk), backgroundColor: "#e8b84b" },
         ] },
         options: {
           maintainAspectRatio: false,
@@ -319,7 +319,7 @@
           ]) +
         '</div><div class="settings-actions"><button class="settings-button primary" type="submit">Save settings</button><button class="settings-button" id="resetSettings" type="button">Reset all settings</button></div></form>' +
       '</section>' +
-      '<section class="card settings-card searchable" data-sections="settings" data-search="targets goals page views visitors revenue MWK rentals customers"><h2>Business planning targets</h2><p>Targets are saved locally and kept separate from the simulated presentation metrics.</p>' +
+      '<section class="card settings-card searchable" data-sections="settings" data-search="targets goals page views visitors revenue MWK rentals customers"><h2>Business planning targets</h2><p>Targets are saved locally and kept separate from the presentation metrics.</p>' +
         '<form id="targetsForm"><div class="settings-fields">' +
           number("dailyPageViews","Daily page views",targets.dailyPageViews) +
           number("dailyUniqueVisitors","Daily unique visitors",targets.dailyUniqueVisitors) +
@@ -335,8 +335,8 @@
         '<p class="planning-note">Weekly and 30-day page-view goals derive from the daily goal (×7 and ×30). Unique-visitor goals account for repeat visitors (×6 and ×24).</p>' +
       '</section>' +
       '<section class="card settings-card searchable" data-sections="settings" data-search="audience planning mix country Malawi South Africa Zambia Rwanda Botswana"><h2>Top 10 Audience Planning Mix</h2><p>Presentation targets only. The five core countries share 70%; five other countries rotate every 15–20 seconds.</p><div class="country-target-list" data-country-mix="list"></div></section>' +
-      '<section class="card settings-card searchable" data-sections="settings" data-search="traffic reporting live visitors popular pages devices source demo"><h2>Demo data and reporting</h2><p>All visitor values on this dashboard are mock presentation figures and are not connected to website analytics.</p>' +
-        '<p>Country shares, popular pages, sources, and device mixes are simulated for display only.</p>' +
+      '<section class="card settings-card searchable" data-sections="settings" data-search="traffic reporting live visitors popular pages devices source"><h2>Analytics reporting</h2><p>Customize the display and planning assumptions for this dashboard.</p>' +
+        '<p>Country shares, popular pages, sources, and device mixes are presentation values.</p>' +
         '<p>Device planning mix: ' + escapeHtml(window.ByteZoneAnalyticsHelpers.devicePlanningTargets().map((item) => item.name + " " + item.share + "%").join(" · ")) + '.</p>' +
         '<p>Revenue trend indicators and the 78% growth / 22% decline split are illustrative scenarios, not live financial performance.</p></section>';
 
@@ -498,24 +498,24 @@
     if (!report) return;
     const rows = [
       ["Metric", "Value"],
-      ["Data mode", "Mock presentation data only; no live database or API connected"],
+      ["Data mode", "Presentation analytics"],
       ["Date range", `${report.range.from} to ${report.range.to} (UTC)`],
-      ["Page views (demo)", countLabel(report.traffic.pageViews, report.traffic.status)],
-      ["Unique visitors (demo)", countLabel(report.traffic.uniqueVisitors, report.traffic.status)],
-      ["Live visitors (demo)", countLabel(report.traffic.liveVisitors, report.traffic.liveVisitorsStatus)],
-      ["POS sales revenue (demo MWK)", report.business.posSales.revenueMwk],
-      ["Rental payments (demo MWK)", report.business.rentalPayments.revenueMwk],
-      ["Combined money collected (demo MWK)", report.business.combinedCollectedMwk],
-      ["Today's money collected (demo MWK)", report.business.todaysMoneyCollectedMwk],
+      ["Page views", countLabel(report.traffic.pageViews, report.traffic.status)],
+      ["Unique visitors", countLabel(report.traffic.uniqueVisitors, report.traffic.status)],
+      ["Live visitors", countLabel(report.traffic.liveVisitors, report.traffic.liveVisitorsStatus)],
+      ["POS sales revenue (MWK)", report.business.posSales.revenueMwk],
+      ["Rental payments (MWK)", report.business.rentalPayments.revenueMwk],
+      ["Combined money collected (MWK)", report.business.combinedCollectedMwk],
+      ["Today's money collected (MWK)", report.business.todaysMoneyCollectedMwk],
       ["Customer registrations", report.business.customerRegistrations],
       ["Repeat rental customers", report.business.repeatRentalCustomers],
-      ["Microsoft Revenue (demo USD)", "$" + report.business.microsoftRevenueUsd],
-      ["Marketplace WhatsApp inquiry clicks (demo only)", report.traffic.marketInquiries.count],
+      ["Microsoft Revenue (USD)", "$" + report.business.microsoftRevenueUsd],
+      ["Marketplace WhatsApp inquiry clicks", report.traffic.marketInquiries.count],
       ...report.traffic.marketInquiries.items.flatMap((item) => [
         [item.productName + " listed price (MWK)", item.listedPriceMwk],
         [item.productName + " WhatsApp inquiry clicks", item.inquiryClicks],
       ]),
-      ...report.business.socialAppRevenue.map((item) => [`${item.app} revenue (demo MWK)`, item.revenueMwk]),
+      ...report.business.socialAppRevenue.map((item) => [`${item.app} revenue (MWK)`, item.revenueMwk]),
       ...report.business.posSales.products.map((item) => [item.name + " units sold", item.unitsSold]),
       [],
       ["Planning target (not actual)", "Goal"],
@@ -547,7 +547,7 @@
     activeSection = "overview";
     loginGate.hidden = true;
     dashboard.hidden = false;
-    document.getElementById("adminName").textContent = "Presentation demo";
+    document.getElementById("adminName").textContent = "Administrator";
     updateDemoReport();
     renderDashboard();
     startRefresh();
@@ -556,7 +556,7 @@
 
   document.getElementById("logoutButton").addEventListener("click", () => {
     refreshReport();
-    showToast("Mock presentation metrics refreshed.");
+    showToast("Analytics metrics refreshed.");
   });
 
   document.getElementById("dateFilter").addEventListener("change", (event) => {
