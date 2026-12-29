@@ -350,7 +350,7 @@
     clone.dataset.fullViewBound = "true";
     clone.classList.add("analytics-card-modal-card");
     const cardBackground = window.getComputedStyle(card).backgroundColor;
-    clone.style.background = cardBackground === "rgba(0, 0, 0, 0)" ? "#1d4ed8" : cardBackground;
+    clone.style.background = cardBackground === "rgba(0, 0, 0, 0)" ? "#173f92" : cardBackground;
 
     const originalCanvases = [...card.querySelectorAll("canvas")];
     const cloneCanvases = [...clone.querySelectorAll("canvas")];

@@ -183,11 +183,11 @@ test("live and daily money presentation cycles are implemented in the browser", 
   assert.match(dashboardScript, /0\.05,\s*0\.02,\s*0\.02,\s*0\.12,\s*0\.07/);
   assert.match(dashboardScript, /openAnalyticsCard/);
   assert.match(dashboardHtml, /analytics-card-modal/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-0\s*\{[^}]*#1d4ed8/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-1\s*\{[^}]*#15803d/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-2\s*\{[^}]*#ea580c/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-3\s*\{[^}]*#7c3aed/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-4\s*\{[^}]*#0369a1/);
+  assert.match(dashboardHtml, /\.analytics-card-tone-0\s*\{[^}]*#173f92/);
+  assert.match(dashboardHtml, /\.analytics-card-tone-1\s*\{[^}]*#166534/);
+  assert.match(dashboardHtml, /\.analytics-card-tone-2\s*\{[^}]*#9a3412/);
+  assert.match(dashboardHtml, /\.analytics-card-tone-3\s*\{[^}]*#5b21b6/);
+  assert.match(dashboardHtml, /\.analytics-card-tone-4\s*\{[^}]*#075985/);
   assert.match(dashboardHtml, /\.analytics-card-tone-5\s*\{[^}]*#f8fafc/);
 });
 
