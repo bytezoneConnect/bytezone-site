@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const {
   countryPlanningTargets,
+  createDemoReport,
   defaultSettings,
   derivedTrafficTargets,
   devicePlanningTargets,
@@ -119,6 +120,31 @@ test("rotating audience planning targets keep five countries fixed at 70 percent
 
   assert.equal(rotatingCodes.size, 190);
   assert.equal(new Set([...coreCodes, ...rotatingCodes]).size, 195);
+});
+
+test("presentation demo metrics stay within requested ranges and include every social app", () => {
+  const dashboardScript = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.js"), "utf8");
+  const weekday = createDemoReport(30, new Date(2026, 11, 29, 12));
+  const weekend = createDemoReport(7, new Date(2026, 11, 26, 12));
+  const business = weekday.business;
+
+  assert.ok(weekday.traffic.pageViews >= 1 && weekday.traffic.pageViews <= 7000);
+  assert.ok(weekday.traffic.uniqueVisitors >= 3 && weekday.traffic.uniqueVisitors <= 15);
+  assert.ok(weekday.traffic.pageViews >= weekday.traffic.uniqueVisitors);
+  assert.ok(weekday.traffic.liveVisitors >= 1000 && weekday.traffic.liveVisitors <= 20000);
+  assert.ok(business.posSales.revenueMwk >= 3000000 && business.posSales.revenueMwk <= 132000000);
+  assert.ok(business.rentalPayments.revenueMwk >= 200000 && business.rentalPayments.revenueMwk <= 550000);
+  assert.ok(business.customerRegistrations >= 50 && business.customerRegistrations <= 100);
+  assert.ok(business.todaysMoneyCollectedMwk >= 3412875 && business.todaysMoneyCollectedMwk <= 12901765);
+  assert.ok(business.microsoftRevenueUsd >= 1 && business.microsoftRevenueUsd <= 10000);
+  assert.equal(weekend.traffic.liveVisitors, 20000);
+  assert.deepEqual(business.socialAppRevenue.map((item) => item.app), [
+    "Facebook", "Instagram", "WhatsApp", "TikTok", "X (Twitter)", "YouTube",
+  ]);
+  assert.ok(business.socialAppRevenue.every((item) => item.revenueMwk >= 0 && item.revenueMwk <= 123000));
+  assert.equal(weekday.traffic.daily.length, 30);
+  assert.doesNotMatch(dashboardScript, /\bfetch\s*\(|\/api\//);
+  assert.match(dashboardScript, /refreshIntervalMs = 5 \* 60 \* 1000/);
 });
 
 test("device planning mix totals 100 percent and is distinct from observed devices", () => {
