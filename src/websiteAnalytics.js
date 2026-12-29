@@ -233,12 +233,18 @@ function getAnalyticsReport(query = {}, now = new Date()) {
     FROM sales WHERE created_at >= ? AND created_at < ?
     GROUP BY substr(created_at, 1, 10)
   `).all(range.from, range.until);
+  const registrationDailyRows = db.prepare(`
+    SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS registrations
+    FROM users WHERE role = 'customer' AND created_at >= ? AND created_at < ?
+    GROUP BY substr(created_at, 1, 10)
+  `).all(range.from, range.until);
   const rentalDailyRows = db.prepare(`
     SELECT substr(created_at, 1, 10) AS date, SUM(amount_mwk) AS revenue_mwk
     FROM rental_payments WHERE created_at >= ? AND created_at < ?
     GROUP BY substr(created_at, 1, 10)
   `).all(range.from, range.until);
   const salesDailyMap = new Map(salesDailyRows.map((row) => [row.date, row.revenue_mwk]));
+  const registrationDailyMap = new Map(registrationDailyRows.map((row) => [row.date, row.registrations]));
   const rentalDailyMap = new Map(rentalDailyRows.map((row) => [row.date, row.revenue_mwk]));
   const daily = [];
   const businessDaily = [];
@@ -254,6 +260,7 @@ function getAnalyticsReport(query = {}, now = new Date()) {
       date,
       posSalesMwk: salesDailyMap.get(date) || 0,
       rentalPaymentsMwk: rentalDailyMap.get(date) || 0,
+      customerRegistrations: registrationDailyMap.get(date) || 0,
     });
   }
   const sourceRows = db.prepare(`

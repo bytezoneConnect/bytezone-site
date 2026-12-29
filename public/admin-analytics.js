@@ -21,6 +21,7 @@
     settings: ["Analytics Settings", "Personalize this dashboard and manage planning targets stored on this device."],
   };
   const palette = ["#0a1633", "#4169a1", "#e8b84b", "#21a366", "#a9b5c5"];
+  const refreshIntervalMs = 15000;
   let csrfToken = "";
   let report = null;
   let selectedDays = "30";
@@ -84,15 +85,19 @@
     report = await request(`/api/admin/analytics?${rangeQuery()}`);
     lastSnapshot = JSON.stringify(report);
     document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
-    setLiveStatus("Updated · refreshes every 30 seconds", false);
+    setLiveStatus(`Updated · refreshes every ${refreshIntervalMs / 1000} seconds`, false);
     return report;
   }
 
   function countLabel(value, status) {
+    if (status === "not_collected") return "0";
     return window.ByteZoneAnalyticsHelpers.formatTrafficCount(value, status);
   }
 
   function getTrafficMessage(status) {
+    if (status === "not_collected") {
+      return "No opted-in website visits yet. Traffic figures update when visitors allow anonymous analytics.";
+    }
     return window.ByteZoneAnalyticsHelpers.trafficStatusMessage(status);
   }
 
@@ -124,15 +129,15 @@
         '<div class="kpi-value analytics-kpi">' + escapeHtml(value) + '</div><div class="status-caption">' + escapeHtml(detail) + '</div></article>'
     ).join("");
 
-    const trafficChart = traffic.status === "not_collected" || traffic.status === "expired" || traffic.pageViews === 0
+    const trafficChart = traffic.status === "expired"
       ? '<p class="analytics-empty" role="status">' + escapeHtml(trafficNotice || "No page views were recorded in this period.") + "</p>"
       : '<div class="chart-area"><canvas id="trafficTrend" aria-label="Daily page views and unique visitors"></canvas></div>';
     const sourceChart = traffic.pageViews
       ? '<div class="chart-area donut-area"><canvas id="trafficSources" aria-label="Traffic sources"></canvas></div>'
-      : '<p class="analytics-empty" role="status">' + escapeHtml(trafficNotice || "No traffic-source data in this period.") + "</p>";
+      : '<p class="analytics-empty" role="status">No traffic-source breakdown is available for this period yet.</p>';
     const deviceChart = traffic.pageViews
       ? '<div class="chart-area donut-area"><canvas id="trafficDevices" aria-label="Visitor devices"></canvas></div>'
-      : '<p class="analytics-empty" role="status">' + escapeHtml(trafficNotice || "No device data in this period.") + "</p>";
+      : '<p class="analytics-empty" role="status">No visitor-device breakdown is available for this period yet.</p>';
     const pageRows = traffic.pages.map((item) =>
       "<tr><td>" + escapeHtml(item.path) + "</td><td>" + item.pageViews.toLocaleString("en-US") + "</td><td>" + item.uniqueVisitors.toLocaleString("en-US") + "</td></tr>"
     ).join("") || '<tr><td colspan="3">' + escapeHtml(trafficNotice || "No popular pages recorded in this period.") + "</td></tr>";
@@ -143,20 +148,26 @@
       '<div class="feed-row"><span class="feed-icon" aria-hidden="true">•</span><span class="feed-copy"><strong>' + escapeHtml(item.title) +
       "</strong><span>" + escapeHtml(item.detail) + '</span></span><span class="feed-time">' + escapeHtml(item.date) + "</span></div>"
     ).join("") || '<p class="analytics-empty">No business activity recorded in this period.</p>';
-    const businessChart = business.posSales.revenueMwk || business.rentalPayments.revenueMwk
-      ? '<div class="chart-area"><canvas id="revenueTrend" aria-label="Daily recorded POS sales and rental payments"></canvas></div>'
-      : '<p class="analytics-empty">No POS sales or rental payments recorded in this period.</p>';
+    const businessChart = '<div class="chart-area"><canvas id="revenueTrend" aria-label="Daily recorded POS sales and rental payments"></canvas></div>';
+    const revenueMixChart = business.posSales.revenueMwk || business.rentalPayments.revenueMwk
+      ? '<div class="chart-area donut-area"><canvas id="revenueMix" aria-label="Recorded revenue by source"></canvas></div>'
+      : '<p class="analytics-empty">No recorded revenue in this period yet.</p>';
+    const productMixChart = business.posSales.productsSold
+      ? '<div class="chart-area donut-area"><canvas id="productMix" aria-label="Units sold by top product"></canvas></div>'
+      : '<p class="analytics-empty">No product sales recorded in this period yet.</p>';
     const repeatRentals = business.repeatRentalCustomers.toLocaleString("en-US");
 
     document.getElementById("dashboardGrid").innerHTML =
       '<div class="kpi-grid">' + kpis + "</div>" +
       '<article class="card chart-card large searchable" data-sections="overview,traffic" data-search="website traffic visitors page views daily trend"><div class="card-heading"><div><h2>Website Traffic</h2><p>' + escapeHtml(trafficNotice || "Daily page views and unique visitors") + "</p></div></div>" + trafficChart + "</article>" +
-      '<article class="card metric-card small searchable" data-sections="overview,traffic" data-search="live visitors active"><h2>Live Visitors</h2><p class="subheading">Unique visitors active in the last five minutes</p><div class="stat-primary"><strong>' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div>" + (traffic.liveVisitorsStatus === "not_collected" ? '<div class="status-caption">Website traffic has not yet been collected.</div>' : "") + "</article>" +
+      '<article class="card metric-card small searchable" data-sections="overview,traffic" data-search="live visitors active"><h2>Live Visitors</h2><p class="subheading">Unique visitors active in the last five minutes</p><div class="stat-primary"><strong>' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div>" + (traffic.liveVisitorsStatus === "not_collected" ? '<div class="status-caption">Counts update when visitors allow anonymous analytics.</div>' : "") + "</article>" +
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="traffic sources referral search social direct"><div class="card-heading"><div><h2>Traffic Sources</h2><p>Normalized categories; no full referrer URLs stored</p></div></div>' + sourceChart + "</article>" +
       '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="popular pages page views"><h2>Popular Pages</h2><p class="subheading">Normalized paths without query strings</p><div class="table-wrap"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + "</tbody></table></div><p class=\"planning-note\">For ByteZone’s single-page public site, monitor the homepage and its Services, About and Contact sections. Section counts require explicit section-level tracking; this table reports only collected paths.</p></article>" +
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="visitor devices mobile tablet desktop"><div class="card-heading"><div><h2>Visitor Devices</h2><p>Coarse categories only</p></div></div>' + deviceChart + '<p class="planning-note">Device planning mix · ' + escapeHtml(devicePlanningText) + '</p></article>' +
       '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="visitor countries unavailable SADC Malawi Zambia Tanzania South Africa Mozambique Zimbabwe Botswana Namibia Lesotho Eswatini"><h2>Visitor Countries</h2><p class="subheading">Actual country data is unavailable: no trusted country source is configured.</p><p class="planning-note">SADC audience planning mix · target only</p><div class="table-wrap"><table><thead><tr><th>Country</th><th>Target share</th></tr></thead><tbody>' + countryPlanningRows + '</tbody></table></div></article>' +
       '<article class="card chart-card large searchable" data-sections="overview,sales" data-search="sales revenue rental payments collected"><div class="card-heading"><div><h2>Sales and Money Collected</h2><p>' + escapeHtml(business.posSales.source) + "</p></div></div>" + businessChart + "</article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,sales" data-search="revenue mix POS sales rental payments"><div class="card-heading"><div><h2>Revenue by Source</h2><p>Recorded POS sales and confirmed rental payments</p></div></div>' + revenueMixChart + "</article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,products,sales" data-search="products units sold top product mix"><div class="card-heading"><div><h2>Top Products</h2><p>Share of units sold across the top 10 products</p></div></div>' + productMixChart + "</article>" +
       '<article class="card metric-card small searchable" data-sections="overview,sales" data-search="business revenue average sale rental payment"><h2>Business Totals</h2><p class="subheading">Separate recorded sources</p>' +
         '<div class="stat-pair"><div class="stat-tile"><strong>' + money(business.posSales.revenueMwk) + '</strong><span>POS sales · ' + business.posSales.count.toLocaleString("en-US") + " records</span></div>" +
         '<div class="stat-tile"><strong>' + money(business.rentalPayments.revenueMwk) + '</strong><span>Rental payments · ' + business.rentalPayments.count.toLocaleString("en-US") + " confirmed</span></div></div>" +
@@ -165,6 +176,7 @@
       '<article class="card metric-card wide searchable" data-sections="overview,products,sales" data-search="best selling products units sold revenue"><h2>Products</h2><p class="subheading">' + business.posSales.productsSold.toLocaleString("en-US") + " units recorded as sold in POS transactions</p><div class=\"table-wrap\"><table><thead><tr><th>Product</th><th>Units Sold</th><th>Recorded Sales</th></tr></thead><tbody>" + productRows + "</tbody></table></div></article>" +
       '<article class="card metric-card searchable" data-sections="overview,customers" data-search="customer registrations repeat rental customers"><h2>Customer Growth</h2><p class="subheading">Customer accounts created in the selected period</p><div class="stat-primary"><strong>' + business.customerRegistrations.toLocaleString("en-US") + "</strong><span>registrations</span></div>" +
         '<div class="stat-tile"><strong>' + repeatRentals + "</strong><span>Customers with multiple rentals in this period</span></div><p class=\"status-caption\">Repeat POS buyers are unavailable because POS sales are not linked to customer accounts.</p></article>" +
+      '<article class="card chart-card half searchable" data-sections="overview,customers" data-search="daily customer registration growth trend"><div class="card-heading"><div><h2>Customer Registrations</h2><p>New customer accounts by day</p></div></div><div class="chart-area"><canvas id="customerTrend" aria-label="Daily customer registrations"></canvas></div></article>' +
       '<article class="card metric-card wide searchable" data-sections="overview,activity" data-search="recent business activity"><h2>Recent Business Activity</h2><p class="subheading">De-identified activity from recorded business records</p><div class="feed">' + activityRows + "</div></article>" +
       '<article class="card metric-card full searchable" data-sections="overview,traffic,sales,customers" data-search="planning targets goals page views unique visitors POS revenue rentals registrations growth"><div class="card-heading"><div><h2>Planning targets</h2><p>Targets are separate from recorded results. Traffic targets are reconciled to the daily goal.</p></div></div>' +
         '<div class="target-period-grid">' +
@@ -199,9 +211,10 @@
     const createDoughnut = (canvasId, labels, values) => {
       const canvas = document.getElementById(canvasId);
       if (!canvas || !values.length) return;
+      const colors = labels.map((label, index) => palette[index % palette.length]);
       charts[canvasId] = new Chart(canvas, {
         type: "doughnut",
-        data: { labels, datasets: [{ data: values, backgroundColor: palette, borderColor: "#fff", borderWidth: 3 }] },
+        data: { labels, datasets: [{ data: values, backgroundColor: colors, borderColor: "#fff", borderWidth: 3 }] },
         options: { maintainAspectRatio: false, cutout: "66%", plugins: { legend: { position: "bottom", labels: { boxWidth: 9, font: { size: 10 } } } } },
       });
     };
@@ -216,8 +229,28 @@
         options: { maintainAspectRatio: false, interaction: { intersect: false, mode: "index" }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { precision: 0 } } } },
       });
     }
+    const customerCanvas = document.getElementById("customerTrend");
+    if (customerCanvas) {
+      charts.customers = new Chart(customerCanvas, {
+        type: "line",
+        data: { labels: report.business.daily.map((item) => item.date), datasets: [
+          { label: "New customer accounts", data: report.business.daily.map((item) => item.customerRegistrations), borderColor: "#21a366", backgroundColor: "rgba(33,163,102,.10)", fill: true, tension: .3 },
+        ] },
+        options: { maintainAspectRatio: false, interaction: { intersect: false, mode: "index" }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { precision: 0 } } } },
+      });
+    }
     createDoughnut("trafficSources", report.traffic.sources.map((item) => item.source), report.traffic.sources.map((item) => item.pageViews));
     createDoughnut("trafficDevices", report.traffic.devices.map((item) => item.device), report.traffic.devices.map((item) => item.pageViews));
+    createDoughnut(
+      "revenueMix",
+      ["POS sales", "Rental payments"],
+      [report.business.posSales.revenueMwk, report.business.rentalPayments.revenueMwk]
+    );
+    createDoughnut(
+      "productMix",
+      report.business.posSales.products.map((item) => item.name),
+      report.business.posSales.products.map((item) => item.unitsSold)
+    );
     const revenueCanvas = document.getElementById("revenueTrend");
     if (revenueCanvas) {
       charts.revenue = new Chart(revenueCanvas, {
@@ -408,7 +441,7 @@
     stopRefresh();
     refreshTimer = window.setInterval(() => {
       if (document.visibilityState === "visible") void refreshReport();
-    }, 30000);
+    }, refreshIntervalMs);
   }
 
   function stopRefresh() {
