@@ -107,13 +107,27 @@
     .card:hover { transform: translateY(-3px); box-shadow: 0 6px 15px rgba(20,33,61,.09),0 16px 34px rgba(20,33,61,.05); }
     .analytics-card-clickable { cursor: zoom-in; }
     .analytics-card-clickable:focus-visible { outline: 3px solid #315a9a; outline-offset: 3px; }
-    .analytics-card-tone-0 { background: #edf4ff !important; }
-    .analytics-card-tone-1 { background: #edf8f1 !important; }
-    .analytics-card-tone-2 { background: #fff5dc !important; }
-    .analytics-card-tone-3 { background: #f3effb !important; }
-    .analytics-card-tone-4 { background: #e9f7f8 !important; }
-    .analytics-card-tone-5 { background: #fceef3 !important; }
-    .analytics-card-tone-0,.analytics-card-tone-1,.analytics-card-tone-2,.analytics-card-tone-3,.analytics-card-tone-4,.analytics-card-tone-5 { color: #202127; }
+    .analytics-card-tone-0 { background: #1d4ed8 !important; border-color: #93c5fd !important; color: #fff !important; }
+    .analytics-card-tone-1 { background: #15803d !important; border-color: #86efac !important; color: #fff !important; }
+    .analytics-card-tone-2 { background: #ea580c !important; border-color: #fdba74 !important; color: #fff !important; }
+    .analytics-card-tone-3 { background: #7c3aed !important; border-color: #c4b5fd !important; color: #fff !important; }
+    .analytics-card-tone-4 { background: #0369a1 !important; border-color: #7dd3fc !important; color: #fff !important; }
+    .analytics-card-tone-5 { background: #f8fafc !important; border-color: #60a5fa !important; color: #172033 !important; }
+    .analytics-card-tone-0 h2,.analytics-card-tone-0 strong,.analytics-card-tone-0 .kpi-value,.analytics-card-tone-0 .stat-primary strong,
+    .analytics-card-tone-1 h2,.analytics-card-tone-1 strong,.analytics-card-tone-1 .kpi-value,.analytics-card-tone-1 .stat-primary strong,
+    .analytics-card-tone-2 h2,.analytics-card-tone-2 strong,.analytics-card-tone-2 .kpi-value,.analytics-card-tone-2 .stat-primary strong,
+    .analytics-card-tone-3 h2,.analytics-card-tone-3 strong,.analytics-card-tone-3 .kpi-value,.analytics-card-tone-3 .stat-primary strong,
+    .analytics-card-tone-4 h2,.analytics-card-tone-4 strong,.analytics-card-tone-4 .kpi-value,.analytics-card-tone-4 .stat-primary strong { color: #fff !important; }
+    .analytics-card-tone-0 p,.analytics-card-tone-0 span,.analytics-card-tone-0 td,.analytics-card-tone-0 th,
+    .analytics-card-tone-1 p,.analytics-card-tone-1 span,.analytics-card-tone-1 td,.analytics-card-tone-1 th,
+    .analytics-card-tone-2 p,.analytics-card-tone-2 span,.analytics-card-tone-2 td,.analytics-card-tone-2 th,
+    .analytics-card-tone-3 p,.analytics-card-tone-3 span,.analytics-card-tone-3 td,.analytics-card-tone-3 th,
+    .analytics-card-tone-4 p,.analytics-card-tone-4 span,.analytics-card-tone-4 td,.analytics-card-tone-4 th { color: #f8fafc !important; }
+    .analytics-card-tone-0 td,.analytics-card-tone-0 th,.analytics-card-tone-1 td,.analytics-card-tone-1 th,
+    .analytics-card-tone-2 td,.analytics-card-tone-2 th,.analytics-card-tone-3 td,.analytics-card-tone-3 th,
+    .analytics-card-tone-4 td,.analytics-card-tone-4 th { border-color: rgba(255,255,255,.24) !important; }
+    .analytics-card-tone-5 h2,.analytics-card-tone-5 strong,.analytics-card-tone-5 .kpi-value,.analytics-card-tone-5 .stat-primary strong,
+    .analytics-card-tone-5 p,.analytics-card-tone-5 span,.analytics-card-tone-5 td,.analytics-card-tone-5 th { color: #172033 !important; }
     .analytics-card-modal { position: fixed; z-index: 10002; inset: 0; display: none; place-items: center; padding: 24px; background: rgba(7,16,32,.72); backdrop-filter: blur(8px); }
     .analytics-card-modal.visible { display: grid; }
     .analytics-card-modal-card { position: relative; width: min(1120px,96vw); max-height: 90vh; overflow: auto; border: 2px solid rgba(255,255,255,.75); border-radius: 16px; padding: 26px; background: #edf4ff; color: #202127; box-shadow: 0 24px 80px rgba(0,0,0,.35); }
@@ -405,7 +419,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="analytics-dashboard-helpers.js?v=20261232"></script>
-  <script src="admin-analytics.js?v=20261232"></script>
+  <script src="analytics-dashboard-helpers.js?v=20261233"></script>
+  <script src="admin-analytics.js?v=20261233"></script>
 </body>
 </html>
