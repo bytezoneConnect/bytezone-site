@@ -6,23 +6,27 @@
     const visitorKey = "bzc.website-analytics-visitor";
     const sessionKey = "bzc.website-analytics-session";
     const pagePath = window.location.pathname;
+    const trackingEnabled = window.location.protocol !== "file:" && window.location.port !== "5500";
     if (
-      window.location.protocol === "file:" ||
-      window.location.port === "5500" ||
       /^\/(?:admin-analytics(?:\.html)?|ops|operations(?:\.html)?|api)(?:\/|$)/i.test(pagePath)
     ) return;
 
-    const footer = document.querySelector("footer .container");
-    if (!footer) return;
+    const navLinks = document.getElementById("navLinks");
+    if (!navLinks) return;
 
     const preferencesButton = document.createElement("button");
-    preferencesButton.className = "website-analytics-preferences";
+    preferencesButton.className = "theme-toggle website-analytics-preferences";
     preferencesButton.type = "button";
-    preferencesButton.textContent = "Privacy settings";
-    footer.appendChild(preferencesButton);
+    preferencesButton.innerHTML = '<i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Privacy settings';
+    preferencesButton.setAttribute("aria-controls", "websiteAnalyticsConsent");
+    preferencesButton.setAttribute("aria-expanded", "false");
+    const preferencesItem = document.createElement("li");
+    preferencesItem.appendChild(preferencesButton);
+    navLinks.appendChild(preferencesItem);
 
     const notice = document.createElement("section");
     notice.className = "website-analytics-consent";
+    notice.id = "websiteAnalyticsConsent";
     notice.setAttribute("role", "region");
     notice.setAttribute("aria-label", "Website analytics privacy choices");
     notice.innerHTML =
@@ -163,7 +167,7 @@
     }
 
     async function startTracking() {
-      if (trackingStarted || consent !== "accepted" || privacySignal) return;
+      if (!trackingEnabled || trackingStarted || consent !== "accepted" || privacySignal) return;
       trackingStarted = true;
       try {
         const visitorId = getId(window.localStorage, visitorKey);
@@ -197,6 +201,7 @@
       consent = choice;
       writeConsent(choice);
       notice.hidden = true;
+      preferencesButton.setAttribute("aria-expanded", "false");
       if (choice === "accepted" && !privacySignal) {
         void startTracking();
       } else {
@@ -206,6 +211,8 @@
 
     preferencesButton.addEventListener("click", () => {
       notice.hidden = false;
+      preferencesButton.setAttribute("aria-expanded", "true");
+      navLinks.classList.remove("active");
     });
     notice.querySelectorAll("button[data-choice]").forEach((button) => {
       button.addEventListener("click", () => setConsent(button.dataset.choice === "accept" ? "accepted" : "declined"));

@@ -86,8 +86,12 @@
         .nav-links-dropdown li a:hover { color: #78edc9; padding-left: 10px; text-shadow: 0 0 16px rgba(120,237,201,0.3); }
         .nav-links-dropdown li .theme-toggle { width: 100%; height: auto; flex: none; justify-content: flex-start; gap: 10px; padding: 13px 4px; border: 0; border-bottom: 1px solid rgba(255,255,255,0.07); border-radius: 0; background: transparent; color: #d7e7ec; font: inherit; font-size: 0.98rem; font-weight: 500; text-align: left; }
         .nav-links-dropdown li .theme-toggle:hover { padding-left: 10px; background: transparent; border-color: rgba(255,255,255,0.07); color: #78edc9; }
+        .nav-links-dropdown li .website-analytics-preferences { width: 100%; height: auto; flex: none; justify-content: flex-start; gap: 10px; padding: 13px 4px; border: 0; border-bottom: 1px solid rgba(255,255,255,0.07); border-radius: 0; background: transparent; color: #d7e7ec; font: inherit; font-size: 0.98rem; font-weight: 500; text-align: left; }
+        .nav-links-dropdown li .website-analytics-preferences:hover { padding-left: 10px; background: transparent; border-color: rgba(255,255,255,0.07); color: #78edc9; }
         body.light-mode .nav-links-dropdown li .theme-toggle { border-bottom-color: rgba(40,80,96,0.1); background: transparent; color: #263944; }
         body.light-mode .nav-links-dropdown li .theme-toggle:hover { border-bottom-color: rgba(40,80,96,0.1); background: transparent; color: #78edc9; }
+        body.light-mode .nav-links-dropdown li .website-analytics-preferences { border-bottom-color: rgba(40,80,96,0.1); background: transparent; color: #263944; }
+        body.light-mode .nav-links-dropdown li .website-analytics-preferences:hover { border-bottom-color: rgba(40,80,96,0.1); background: transparent; color: #78edc9; }
 
         .nav-left { display: flex; align-items: center; gap: 16px; }
         .nav-left button { display: flex; align-items: center; gap: 8px; }
@@ -416,11 +420,13 @@
             <li><a href="#courses" onclick="closeMenu()">Academy</a></li>
             <li><a href="#portfolio" onclick="closeMenu()">Portfolio</a></li>
             <li><button type="button" onclick="openMarket(); closeMenu();">Marketplace</button></li>
+            <li><a href="#process" onclick="closeMenu()">How We Work</a></li>
+            <li><a href="#industries" onclick="closeMenu()">Industries</a></li>
             <li><a id="operationsPortalLink" href="/ops">Device rental &amp; POS portal</a></li>
             <li><a id="analyticsPortalLink" href="public/admin-analytics.html" onclick="closeMenu()">Analytics</a></li>
-            <li><a href="#about" onclick="closeMenu()">About</a></li>
             <li><a href="#faq" onclick="closeMenu()">FAQ</a></li>
             <li><a href="#contact" onclick="closeMenu()">Contact</a></li>
+            <li><a href="#about" onclick="closeMenu()">About</a></li>
             <li><button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle light and dark mode"><i class="fa-solid fa-moon"></i> Dark mode</button></li>
         </ul>
     </nav>
@@ -550,7 +556,11 @@
 
     <section id="services">
         <div class="container">
-            <h2 class="section-title">Premium <span>Services</span></h2>
+            <div class="section-heading-copy">
+                <span class="section-eyebrow">WHAT WE DO</span>
+                <h2 class="section-title">Our <span>Services</span></h2>
+                <p>Strategy, implementation, infrastructure, and long-term support for organisations that need dependable digital systems.</p>
+            </div>
             <div class="services-grid">
                 <div class="service-card"><img src="images/service-web.jpg"><i class="fa-solid fa-code" style="color:var(--blue)"></i><h3 style="color:var(--blue)" class="clickable-title" onclick="openService('web')">Web Development</h3><div class="price-tag" style="color:var(--green)">From MWK 255,000</div><p>Enterprise websites and web applications.</p></div>
                 <div class="service-card enterprise-service-card"><i class="fa-solid fa-code" style="color:var(--blue)" aria-hidden="true"></i><h3 style="color:var(--blue)" class="clickable-title" onclick="openService('software')">Software Solutions</h3><p>We have experienced software developers that have a track record of numerous software deployments.</p><ul class="enterprise-service-list"><li>Custom Software Development</li><li>Enterprise Applications</li><li>Web &amp; Mobile Solutions</li><li>System Integration</li><li>API Development</li></ul></div>
@@ -749,16 +759,37 @@
             </div>
         </div>
     </section>
-    <section id="about">
+
+    <section id="process">
         <div class="container">
-            <h2 class="section-title">About <span>ByteZoneConnect</span></h2>
-            <div class="about-grid">
-                <img src="images/about.jpeg" alt="About ByteZone">
-                <div>
-                    <h3 style="font-family:Orbitron; font-size:2.2rem; margin-bottom:20px; color:var(--green);">ONE BYTE AT A TIME!!</h3>
-                    <p style="color:var(--blue)">Based in Mzuzu, ByteZoneConnect is more than a company. We are a movement to digitize Malawi. We combine world-class training with premium software solutions.</p>
-                    <img src="images/about2.jpg" alt="Team" style="margin-top:25px; border-radius:20px;">
-                </div>
+            <div class="section-heading-copy">
+                <span class="section-eyebrow">A CLEAR DELIVERY PROCESS</span>
+                <h2 class="section-title">How We <span>Work</span></h2>
+                <p>Every engagement is structured from discovery through handover, with clear scope and practical communication.</p>
+            </div>
+            <div class="process-grid">
+                <article class="process-card"><span>01</span><i class="fa-solid fa-comments" aria-hidden="true"></i><h3>Discover</h3><p>We clarify your goals, users, technical needs, budget, timeline, and success measures.</p></article>
+                <article class="process-card"><span>02</span><i class="fa-solid fa-compass-drafting" aria-hidden="true"></i><h3>Design &amp; Plan</h3><p>We define the solution, user experience, architecture, deliverables, and implementation plan.</p></article>
+                <article class="process-card"><span>03</span><i class="fa-solid fa-code" aria-hidden="true"></i><h3>Build &amp; Test</h3><p>We develop in stages, test functionality and security, and provide structured progress updates.</p></article>
+                <article class="process-card"><span>04</span><i class="fa-solid fa-rocket" aria-hidden="true"></i><h3>Launch &amp; Support</h3><p>We deploy, train your team, document the solution, and provide the agreed support and maintenance.</p></article>
+            </div>
+        </div>
+    </section>
+
+    <section id="industries">
+        <div class="container">
+            <div class="section-heading-copy">
+                <span class="section-eyebrow">INDUSTRIES &amp; USE CASES</span>
+                <h2 class="section-title">Built for <span>Real Operations</span></h2>
+                <p>We tailor each solution to the workflows, customers, compliance needs, and growth plans of your organisation.</p>
+            </div>
+            <div class="industry-grid">
+                <article><i class="fa-solid fa-building-columns" aria-hidden="true"></i><h3>SMEs &amp; Enterprise</h3><p>Digital operations, websites, internal systems, and infrastructure.</p></article>
+                <article><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><h3>Education</h3><p>Learning platforms, exam delivery, school systems, and technology training.</p></article>
+                <article><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i><h3>Retail &amp; Commerce</h3><p>E-commerce, POS, inventory, mobile money, and customer engagement.</p></article>
+                <article><i class="fa-solid fa-hospital" aria-hidden="true"></i><h3>Healthcare &amp; Services</h3><p>Secure scheduling, records, communication, and operational systems.</p></article>
+                <article><i class="fa-solid fa-hotel" aria-hidden="true"></i><h3>Hospitality &amp; Food</h3><p>Online ordering, booking, payments, delivery tracking, and management.</p></article>
+                <article><i class="fa-solid fa-satellite-dish" aria-hidden="true"></i><h3>Technology &amp; Telecom</h3><p>Cloud, networking, cybersecurity, integrations, and device support.</p></article>
             </div>
         </div>
     </section>
@@ -903,6 +934,28 @@
                 <a href="https://www.instagram.com/bytezoneconnect?stkn=MTBlY2F6ZHp3MXFsdw==" target="_blank"><i class="fa-brands fa-instagram"></i></a>
                 <a href="https://www.tiktok.com/@bytezoneconnect?_r=1&_t=ZS-9AMAcxR9vJ2" target="_blank"><i class="fa-brands fa-tiktok"></i></a>
                 <a href="https://www.threads.com/@gomesavirgo?invite=0" target="_blank"><i class="fa-brands fa-threads"></i></a>
+            </div>
+        </div>
+    </section>
+
+    <section id="about">
+        <div class="container">
+            <div class="section-heading-copy">
+                <span class="section-eyebrow">ABOUT BYTEZONECONNECT</span>
+                <h2 class="section-title">Technology with <span>Purpose</span></h2>
+            </div>
+            <div class="about-grid">
+                <img src="images/about.jpeg" alt="ByteZoneConnect team and technology solutions">
+                <div>
+                    <h3>One byte at a time.</h3>
+                    <p>Based in Mzuzu, ByteZoneConnect helps organisations modernise, automate, and compete through practical technology solutions. We bring software development, infrastructure, cybersecurity, training, and ongoing support together under one local team.</p>
+                    <p>Our goal is simple: build dependable systems that are understandable to your team, useful to your customers, and ready to grow with your organisation.</p>
+                    <div class="about-values">
+                        <div><strong>Practical</strong><span>Solutions designed around real workflows</span></div>
+                        <div><strong>Reliable</strong><span>Clear delivery and dependable support</span></div>
+                        <div><strong>Local</strong><span>Malawi-based expertise and partnership</span></div>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
@@ -1340,6 +1393,45 @@
         .team-card, .team-info h3, .inspire-card:hover, .testimonial-track, .gallery-track { animation: none !important; }
         .team-card:hover, .service-card:hover, .course-card:hover, .blog-card:hover, .testimonial-card:hover,
         .counter-card:hover, .gallery-item:hover, .social-icons a:hover { transform: none; }
+    }
+
+    .section-heading-copy { max-width: 850px; margin: 0 auto 42px; text-align: center; }
+    .section-heading-copy .section-title { margin-bottom: 14px; }
+    .section-heading-copy > p { max-width: 720px; margin: 0 auto; color: #c8d3dc; font-size: 1.05rem; }
+    .section-eyebrow { display: inline-block; margin-bottom: 10px; color: var(--green); font-family: 'Orbitron'; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.18em; }
+    .process-grid, .industry-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+    .industry-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .process-card, .industry-grid article { position: relative; min-height: 220px; padding: 30px; border: 1px solid rgba(0,255,136,0.16); border-radius: 18px; background: var(--glass); backdrop-filter: blur(10px); transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }
+    .process-card:hover, .industry-grid article:hover { transform: translateY(-6px); border-color: rgba(0,255,136,0.55); box-shadow: 0 18px 45px rgba(0,0,0,0.18); }
+    .process-card > span { position: absolute; top: 20px; right: 22px; color: rgba(255,255,255,0.18); font-family: 'Orbitron'; font-size: 2.2rem; font-weight: 900; }
+    .process-card i, .industry-grid article i { display: block; margin-bottom: 18px; color: var(--green); font-size: 2rem; }
+    .process-card h3, .industry-grid article h3 { margin-bottom: 10px; font-family: 'Orbitron'; font-size: 1.08rem; color: #fff; }
+    .process-card p, .industry-grid article p { color: #c8d3dc; line-height: 1.75; }
+    #industries { background: linear-gradient(135deg, rgba(0,175,255,0.07), rgba(0,255,136,0.035)); }
+    #about { padding-bottom: 100px; }
+    #about h3 { margin-bottom: 18px; color: var(--green); font-family: 'Orbitron'; font-size: 2.2rem; }
+    #about .about-grid p { margin-bottom: 16px; color: #d7dce3; }
+    .about-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+    .about-values div { padding: 16px; border-left: 2px solid var(--green); background: rgba(255,255,255,0.035); }
+    .about-values strong, .about-values span { display: block; }
+    .about-values strong { color: #fff; font-family: 'Orbitron'; font-size: 0.82rem; }
+    .about-values span { margin-top: 4px; color: #aebbc7; font-size: 0.78rem; line-height: 1.5; }
+    body.light-mode .section-heading-copy > p,
+    body.light-mode .process-card p,
+    body.light-mode .industry-grid article p,
+    body.light-mode #about .about-grid p,
+    body.light-mode .about-values span { color: #40505d; }
+    body.light-mode .process-card h3,
+    body.light-mode .industry-grid article h3,
+    body.light-mode .about-values strong { color: #0f0f1a; }
+    @media(max-width: 992px) {
+        .process-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .industry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media(max-width: 560px) {
+        .process-grid, .industry-grid, .about-values { grid-template-columns: minmax(0, 1fr); }
+        .process-card, .industry-grid article { min-height: auto; padding: 24px; }
+        .section-heading-copy { margin-bottom: 28px; }
     }
     </style>
 

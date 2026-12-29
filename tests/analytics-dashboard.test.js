@@ -1,5 +1,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
 const {
   countryPlanningTargets,
   defaultSettings,
@@ -9,6 +12,56 @@ const {
   parseSettings,
   trafficStatusMessage,
 } = require("../public/analytics-dashboard-helpers");
+
+test("website privacy settings open from the navigation menu in local preview without enabling tracking", () => {
+  const script = fs.readFileSync(path.join(__dirname, "../public/website-analytics.js"), "utf8");
+  const listeners = new Map();
+  const navLinks = {
+    children: [],
+    classList: { remove() {} },
+    appendChild(child) { this.children.push(child); },
+  };
+  const document = {
+    readyState: "complete",
+    body: { appendChild(child) { this.notice = child; } },
+    getElementById(id) { return id === "navLinks" ? navLinks : null; },
+    createElement() {
+      return {
+        attributes: {},
+        addEventListener(name, callback) { listeners.set(name, callback); },
+        appendChild(child) { this.child = child; },
+        querySelector() { return { remove() {}, textContent: "" }; },
+        querySelectorAll() { return []; },
+        setAttribute(name, value) { this.attributes[name] = value; },
+      };
+    },
+  };
+  let fetchCalls = 0;
+  const window = {
+    location: { protocol: "http:", port: "5500", pathname: "/" },
+    localStorage: {
+      getItem(key) { return key === "bzc.website-analytics-consent" ? "accepted" : null; },
+      setItem() {},
+      removeItem() {},
+    },
+    sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    crypto: { randomUUID() { return "00000000-0000-4000-8000-000000000000"; } },
+  };
+
+  vm.runInNewContext(script, {
+    document,
+    navigator: {},
+    window,
+    fetch() { fetchCalls += 1; },
+  });
+
+  assert.equal(navLinks.children.length, 1);
+  const settingsButton = navLinks.children[0].child;
+  assert.equal(settingsButton.className, "theme-toggle website-analytics-preferences");
+  listeners.get("click")();
+  assert.equal(document.body.notice.hidden, false);
+  assert.equal(fetchCalls, 0);
+});
 
 test("traffic metrics distinguish uncollected, retained, partial, and actual zero values", () => {
   assert.equal(formatTrafficCount(0, "not_collected"), "Not yet collected");
