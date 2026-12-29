@@ -150,6 +150,41 @@ test("presentation demo metrics stay within requested ranges and include every s
   assert.equal((dashboardHtml.match(/demo analytics/g) || []).length, 1);
 });
 
+test("presentation product units and revenues are exact and distinctly calculated", () => {
+  const report = createDemoReport(30, new Date(2026, 11, 29, 12));
+  const products = report.business.posSales.products;
+  const expected = [
+    ["Laptops", 6, 1250000],
+    ["Networking Components", 9, 950000],
+    ["Server Systems", 2, 7680000],
+    ["Accessories", 11, 240000],
+  ];
+
+  assert.deepEqual(products.map((product) => [
+    product.name,
+    product.unitsSold,
+    product.unitPriceMwk,
+  ]), expected);
+  for (const product of products) {
+    assert.equal(product.revenueMwk, product.unitsSold * product.unitPriceMwk);
+  }
+  assert.equal(new Set(products.map((product) => product.revenueMwk)).size, 4);
+  assert.equal(products.find((product) => product.name === "Server Systems").revenueMwk, 15360000);
+});
+
+test("live and daily money presentation cycles are implemented in the browser", () => {
+  const dashboardScript = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.js"), "utf8");
+  const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.html"), "utf8");
+
+  assert.match(dashboardScript, /5000\s*\+\s*randomInteger\(0,\s*5000\)/);
+  assert.match(dashboardScript, /window\.setInterval\(advanceDailyMoney,\s*5000\)/);
+  assert.match(dashboardScript, /3312764/);
+  assert.match(dashboardScript, /999999999/);
+  assert.match(dashboardScript, /0\.05,\s*0\.02,\s*0\.02,\s*0\.12,\s*0\.07/);
+  assert.match(dashboardScript, /openAnalyticsCard/);
+  assert.match(dashboardHtml, /analytics-card-modal/);
+});
+
 test("device planning mix totals 100 percent and is distinct from observed devices", () => {
   const devices = devicePlanningTargets();
   assert.equal(devices.reduce((sum, item) => sum + item.share, 0), 100);

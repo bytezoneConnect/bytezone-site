@@ -268,9 +268,18 @@
     const dailyRegistrations = distributeTotal(customerRegistrations, days);
     const trafficSources = distributeTotal(pageViews, 4);
     const trafficDevices = distributeTotal(pageViews, 3);
-    const productNames = ["Laptop computers", "Networking equipment", "Server systems", "Accessories"];
-    const unitsSold = productNames.map(() => randomInteger(2, 45));
-    const productRevenue = distributeTotal(posRevenueMwk, productNames.length);
+    const products = [
+      { name: "Laptops", unitsSold: 6, unitPriceMwk: 1250000 },
+      { name: "Networking Components", unitsSold: 9, unitPriceMwk: 950000 },
+      { name: "Server Systems", unitsSold: 2, unitPriceMwk: 7680000 },
+      { name: "Accessories", unitsSold: 11, unitPriceMwk: 240000 },
+    ].map((product) => ({
+      ...product,
+      revenueMwk: product.unitsSold * product.unitPriceMwk,
+    }));
+    const productNames = products.map((product) => product.name);
+    const unitsSold = products.map((product) => product.unitsSold);
+    const productRevenue = products.map((product) => product.revenueMwk);
     const inquiryItems = [
       { productId: "laptop-1", productName: "Dell Latitude 5430", listedPriceMwk: 1650000 },
       { productId: "laptop-4", productName: "HP 840 G7", listedPriceMwk: 1340000 },
@@ -324,10 +333,11 @@
           revenueMwk: posRevenueMwk,
           averageSaleMwk: posRevenueMwk / posSalesCount,
           productsSold: unitsSold.reduce((sum, units) => sum + units, 0),
-          products: productNames.map((name, index) => ({
-            name,
-            unitsSold: unitsSold[index],
-            revenueMwk: productRevenue[index],
+          products: products.map((product) => ({
+            name: product.name,
+            unitsSold: product.unitsSold,
+            unitPriceMwk: product.unitPriceMwk,
+            revenueMwk: product.revenueMwk,
           })),
           source: "Presentation values for POS sales.",
         },

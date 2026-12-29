@@ -105,6 +105,23 @@
     .card::after { position: absolute; z-index: 0; right: 12px; bottom: 10px; width: 96px; height: 96px; background: url("../images/97.png") center / contain no-repeat; content: ""; opacity: .18; pointer-events: none; }
     .card > * { position: relative; z-index: 1; }
     .card:hover { transform: translateY(-3px); box-shadow: 0 6px 15px rgba(20,33,61,.09),0 16px 34px rgba(20,33,61,.05); }
+    .analytics-card-clickable { cursor: zoom-in; }
+    .analytics-card-clickable:focus-visible { outline: 3px solid #315a9a; outline-offset: 3px; }
+    .analytics-card-tone-0 { background: #edf4ff !important; }
+    .analytics-card-tone-1 { background: #edf8f1 !important; }
+    .analytics-card-tone-2 { background: #fff5dc !important; }
+    .analytics-card-tone-3 { background: #f3effb !important; }
+    .analytics-card-tone-4 { background: #e9f7f8 !important; }
+    .analytics-card-tone-5 { background: #fceef3 !important; }
+    .analytics-card-tone-0,.analytics-card-tone-1,.analytics-card-tone-2,.analytics-card-tone-3,.analytics-card-tone-4,.analytics-card-tone-5 { color: #202127; }
+    .analytics-card-modal { position: fixed; z-index: 10002; inset: 0; display: none; place-items: center; padding: 24px; background: rgba(7,16,32,.72); backdrop-filter: blur(8px); }
+    .analytics-card-modal.visible { display: grid; }
+    .analytics-card-modal-card { position: relative; width: min(1120px,96vw); max-height: 90vh; overflow: auto; border: 2px solid rgba(255,255,255,.75); border-radius: 16px; padding: 26px; background: #edf4ff; color: #202127; box-shadow: 0 24px 80px rgba(0,0,0,.35); }
+    .analytics-card-modal-card .chart-area { height: min(62vh,560px); }
+    .analytics-card-modal-card .kpi-value,.analytics-card-modal-card .stat-primary strong,
+    .analytics-card-modal-card h2,.analytics-card-modal-card strong { color: #202127; }
+    .analytics-card-modal-close { position: absolute; z-index: 3; right: 14px; top: 14px; width: 38px; height: 38px; border: 1px solid #c8cdd6; border-radius: 50%; background: white; color: #202127; font-size: 22px; line-height: 1; }
+    .analytics-card-modal-card canvas { max-width: 100%; }
     .kpi-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
     .kpi-card { padding: 17px 18px 13px; }
     .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -381,8 +398,14 @@
       </div>
     </main>
   </div>
+  <div class="analytics-card-modal" id="analyticsCardModal" role="dialog" aria-modal="true" aria-labelledby="analyticsCardModalTitle" hidden>
+    <div class="analytics-card-modal-card" id="analyticsCardModalCard">
+      <button class="analytics-card-modal-close" id="analyticsCardModalClose" type="button" aria-label="Close full-screen card">&times;</button>
+      <div id="analyticsCardModalContent"></div>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="analytics-dashboard-helpers.js?v=20261230"></script>
-  <script src="admin-analytics.js?v=20261231"></script>
+  <script src="analytics-dashboard-helpers.js?v=20261232"></script>
+  <script src="admin-analytics.js?v=20261232"></script>
 </body>
 </html>

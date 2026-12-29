@@ -26,6 +26,120 @@
   let countryRotationTimer = null;
   let settings = window.ByteZoneAnalyticsHelpers.defaultSettings();
   let toastTimer;
+  let liveMetricsTimer = null;
+  let dailyMoneyTimer = null;
+  let dailyMoneyIncrementIndex = 0;
+  let dailyMoneyState = { date: "", amount: 3312764 };
+
+  function randomInteger(minimum, maximum) {
+    return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
+  }
+
+  function localDayKey(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function loadDailyMoneyState() {
+    const today = localDayKey();
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("bytezone-daily-money-state-v1"));
+      if (saved && saved.date === today && Number.isSafeInteger(saved.amount)) {
+        dailyMoneyState = {
+          date: today,
+          amount: Math.max(3312764, Math.min(999999999, saved.amount)),
+        };
+        return;
+      }
+    } catch {
+      // Invalid local demo state safely falls back to today's starting value.
+    }
+    dailyMoneyState = { date: today, amount: 3312764 };
+    saveDailyMoneyState();
+  }
+
+  function saveDailyMoneyState() {
+    try {
+      window.localStorage.setItem("bytezone-daily-money-state-v1", JSON.stringify(dailyMoneyState));
+    } catch {
+      // The in-memory state continues to work if browser storage is unavailable.
+    }
+  }
+
+  function advanceDailyMoney() {
+    const today = localDayKey();
+    if (dailyMoneyState.date !== today) {
+      dailyMoneyState = { date: today, amount: 3312764 };
+      dailyMoneyIncrementIndex = 0;
+      saveDailyMoneyState();
+    }
+    const percentages = [0.05, 0.02, 0.02, 0.12, 0.07];
+    const percentage = percentages[dailyMoneyIncrementIndex % percentages.length];
+    dailyMoneyIncrementIndex += 1;
+    dailyMoneyState.amount = Math.min(
+      999999999,
+      Math.round(dailyMoneyState.amount * (1 + percentage))
+    );
+    saveDailyMoneyState();
+    if (report?.business) report.business.todaysMoneyCollectedMwk = dailyMoneyState.amount;
+    document.querySelectorAll("[data-today-money] .kpi-value").forEach((element) => {
+      element.textContent = money(dailyMoneyState.amount);
+    });
+    document.querySelectorAll("[data-today-money-value] strong").forEach((element) => {
+      element.textContent = money(dailyMoneyState.amount);
+    });
+  }
+
+  function startDailyMoneyCycle() {
+    window.clearInterval(dailyMoneyTimer);
+    loadDailyMoneyState();
+    if (report?.business) report.business.todaysMoneyCollectedMwk = dailyMoneyState.amount;
+    dailyMoneyTimer = window.setInterval(advanceDailyMoney, 5000);
+  }
+
+  function updateLiveMetrics() {
+    if (!report) return;
+    const now = new Date();
+    const pageViews = randomInteger(1, 7000);
+    const uniqueVisitors = randomInteger(3, 15);
+    const liveVisitors = [0, 6].includes(now.getDay()) ? 20000 : randomInteger(1000, 20000);
+    report.traffic.pageViews = pageViews;
+    report.traffic.uniqueVisitors = uniqueVisitors;
+    report.traffic.liveVisitors = liveVisitors;
+
+    document.querySelectorAll('[data-live-metric="pageViews"] .kpi-value').forEach((element) => {
+      element.textContent = pageViews.toLocaleString("en-US");
+    });
+    document.querySelectorAll('[data-live-metric="uniqueVisitors"] .kpi-value').forEach((element) => {
+      element.textContent = uniqueVisitors.toLocaleString("en-US");
+    });
+    document.querySelectorAll('[data-live-metric="liveVisitors"] .kpi-value').forEach((element) => {
+      element.textContent = liveVisitors.toLocaleString("en-US");
+    });
+    document.getElementById("liveVisitorCardValue")?.replaceChildren(
+      document.createTextNode(liveVisitors.toLocaleString("en-US"))
+    );
+
+    if (charts.traffic) {
+      const lastIndex = charts.traffic.data.datasets[0].data.length - 1;
+      if (lastIndex >= 0) {
+        charts.traffic.data.datasets[0].data[lastIndex] = pageViews;
+        charts.traffic.data.datasets[1].data[lastIndex] = uniqueVisitors;
+        charts.traffic.update("none");
+      }
+    }
+  }
+
+  function scheduleLiveMetrics() {
+    window.clearTimeout(liveMetricsTimer);
+    const delay = 5000 + randomInteger(0, 5000);
+    liveMetricsTimer = window.setTimeout(() => {
+      updateLiveMetrics();
+      scheduleLiveMetrics();
+    }, delay);
+  }
 
   function money(amount) {
     return "MWK " + Number(amount || 0).toLocaleString("en-US");
@@ -39,6 +153,8 @@
 
   function updateDemoReport() {
     report = window.ByteZoneAnalyticsHelpers.createDemoReport(Number(selectedDays));
+    updateLiveMetrics();
+    if (report?.business) report.business.todaysMoneyCollectedMwk = dailyMoneyState.amount;
     lastSnapshot = JSON.stringify(report);
     document.getElementById("lastUpdated").textContent = new Date().toLocaleString();
     setLiveStatus(`Updated · refreshes every ${refreshIntervalLabel}`, false);
@@ -76,11 +192,13 @@
       ["Customer registrations", business.customerRegistrations.toLocaleString("en-US"), "Customer registrations", "customers"],
       ["Today's money collected", money(actualMoneyToday), "Collected revenue today", "sales"],
       ["Microsoft Revenue", "$" + business.microsoftRevenueUsd.toLocaleString("en-US"), "Revenue in USD", "sales"],
-    ].map(([label, value, detail, section]) =>
-      '<article class="card kpi-card searchable" data-sections="overview,' + section + '" data-search="' + label.toLowerCase() + '">' +
+    ].map(([label, value, detail, section], index) => {
+      const liveMetric = index === 0 ? ' data-live-metric="pageViews"' : index === 1 ? ' data-live-metric="uniqueVisitors"' : index === 2 ? ' data-live-metric="liveVisitors"' : "";
+      const todayMoney = label === "Today's money collected" ? ' data-today-money="true"' : "";
+      return '<article class="card kpi-card analytics-card-clickable searchable" data-sections="overview,' + section + '" data-search="' + label.toLowerCase() + '"' + liveMetric + todayMoney + ' tabindex="0" role="button" aria-label="Open ' + escapeHtml(label) + ' full view">' +
         '<div class="kpi-top"><span class="kpi-label">' + label + '</span><span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V4m0 16h18"/><path d="m6 15 4-4 3 2 6-7"/></svg></span></div>' +
-        '<div class="kpi-value analytics-kpi">' + escapeHtml(value) + '</div><div class="status-caption">' + escapeHtml(detail) + '</div></article>'
-    ).join("");
+        '<div class="kpi-value analytics-kpi">' + escapeHtml(value) + '</div><div class="status-caption">' + escapeHtml(detail) + '</div></article>';
+    }).join("");
 
     const trafficChart = traffic.status === "expired"
       ? '<p class="analytics-empty" role="status">' + escapeHtml(trafficNotice || "No page views were recorded in this period.") + "</p>"
@@ -99,8 +217,8 @@
       "<tr><td>" + escapeHtml(item.productName) + "</td><td>" + money(item.listedPriceMwk) + "</td><td>" + item.inquiryClicks.toLocaleString("en-US") + "</td></tr>"
     ).join("") || '<tr><td colspan="3">No marketplace WhatsApp inquiries recorded in this period.</td></tr>';
     const productRows = business.posSales.products.map((item) =>
-      "<tr><td>" + escapeHtml(item.name) + "</td><td>" + item.unitsSold.toLocaleString("en-US") + "</td><td>" + money(item.revenueMwk) + "</td></tr>"
-    ).join("") || '<tr><td colspan="3">No product sales recorded in this period.</td></tr>';
+      "<tr><td>" + escapeHtml(item.name) + "</td><td>" + item.unitsSold.toLocaleString("en-US") + "</td><td>" + money(item.unitPriceMwk) + "</td><td>" + money(item.revenueMwk) + "</td></tr>"
+    ).join("") || '<tr><td colspan="4">No product sales recorded in this period.</td></tr>';
     const socialRevenueRows = business.socialAppRevenue.map((item) =>
       "<tr><td>" + escapeHtml(item.app) + "</td><td>" + money(item.revenueMwk) + "</td></tr>"
     ).join("");
@@ -120,7 +238,7 @@
     document.getElementById("dashboardGrid").innerHTML =
       '<div class="kpi-grid">' + kpis + "</div>" +
       '<article class="card chart-card large searchable" data-sections="overview,traffic" data-search="website traffic visitors page views daily trend"><div class="card-heading"><div><h2>Website Traffic</h2><p>Daily page views and unique visitors</p></div></div>' + trafficChart + "</article>" +
-      '<article class="card metric-card small searchable" data-sections="overview,traffic" data-search="live visitors active"><h2>Live Visitors</h2><p class="subheading">Unique visitors active on the current display</p><div class="stat-primary"><strong>' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div></article>" +
+      '<article class="card metric-card small analytics-card-clickable searchable" data-live-metric="liveVisitors" data-sections="overview,traffic" data-search="live visitors active" tabindex="0" role="button" aria-label="Open Live Visitors full view"><h2>Live Visitors</h2><p class="subheading">Unique visitors active on the current display</p><div class="stat-primary"><strong id="liveVisitorCardValue">' + countLabel(traffic.liveVisitors, traffic.liveVisitorsStatus) + "</strong></div></article>" +
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="traffic sources referral search social direct"><div class="card-heading"><div><h2>Traffic Sources</h2><p>Visitor source mix</p></div></div>' + sourceChart + "</article>" +
       '<article class="card metric-card half searchable" data-sections="overview,traffic" data-search="popular pages page views"><h2>Popular Pages</h2><p class="subheading">Page views and unique visitors</p><div class="table-wrap"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + "</tbody></table></div></article>" +
       '<article class="card chart-card half searchable" data-sections="overview,traffic" data-search="visitor devices mobile tablet desktop"><div class="card-heading"><div><h2>Visitor Devices</h2><p>Device category mix</p></div></div>' + deviceChart + '<p class="planning-note">Device planning mix · ' + escapeHtml(devicePlanningText) + '</p></article>' +
@@ -134,7 +252,7 @@
         '<div class="stat-tile"><strong>' + money(business.rentalPayments.revenueMwk) + '</strong><span>Rental payments · ' + business.rentalPayments.count.toLocaleString("en-US") + " confirmed</span></div></div>" +
         '<div class="stat-primary"><strong>' + money(Math.round(business.posSales.averageSaleMwk)) + '</strong><span>Average POS sale</span></div>' +
         '<div class="status-caption">Combined money collected: ' + money(business.combinedCollectedMwk) + ".</div></article>" +
-      '<article class="card metric-card wide searchable" data-sections="overview,products,sales" data-search="best selling products units sold revenue"><h2>Products</h2><p class="subheading">' + business.posSales.productsSold.toLocaleString("en-US") + " units sold</p><div class=\"table-wrap\"><table><thead><tr><th>Product</th><th>Units Sold</th><th>Revenue</th></tr></thead><tbody>" + productRows + "</tbody></table></div></article>" +
+      '<article class="card metric-card wide searchable" data-sections="overview,products,sales" data-search="best selling products units sold revenue"><h2>Products</h2><p class="subheading">' + business.posSales.productsSold.toLocaleString("en-US") + " units sold</p><div class=\"table-wrap\"><table><thead><tr><th>Product</th><th>Units Sold</th><th>Unit Price</th><th>Total Revenue</th></tr></thead><tbody>" + productRows + "</tbody></table></div></article>" +
       '<article class="card metric-card searchable" data-sections="overview,customers" data-search="customer registrations repeat rental customers"><h2>Customer Growth</h2><p class="subheading">Customer accounts and repeat rentals</p><div class="stat-primary"><strong>' + business.customerRegistrations.toLocaleString("en-US") + "</strong><span>registrations</span></div>" +
         '<div class="stat-tile"><strong>' + repeatRentals + "</strong><span>Repeat rental customers</span></div></article>" +
       '<article class="card chart-card half searchable" data-sections="overview,customers" data-search="daily customer registration growth trend"><div class="card-heading"><div><h2>Customer Registrations</h2><p>New customer accounts by day</p></div></div><div class="chart-area"><canvas id="customerTrend" aria-label="Daily customer registrations"></canvas></div></article>' +
@@ -146,7 +264,7 @@
           '<div class="target-period"><strong>Weekly target</strong><span>' + planningTargets.weeklyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.weeklyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
           '<div class="target-period"><strong>30-day target</strong><span>' + planningTargets.monthlyPageViews.toLocaleString("en-US") + ' page views</span><span>' + planningTargets.monthlyUniqueVisitors.toLocaleString("en-US") + ' unique visitors</span></div>' +
         '</div><div class="target-business-grid">' +
-          '<div class="target-stat"><span>Today&#39;s money collected</span><strong>' + money(actualMoneyToday) + '</strong><span>Current period total.</span></div>' +
+          '<div class="target-stat" data-today-money-value="true"><span>Today&#39;s money collected</span><strong>' + money(actualMoneyToday) + '</strong><span>Current period total.</span></div>' +
           '<div class="target-stat"><span>Monthly POS sales target range</span><strong>' + money(settings.targets.monthlyPosRevenueMinMwk) + ' – ' + money(settings.targets.monthlyPosRevenueMaxMwk) + '</strong></div>' +
           '<div class="target-stat"><span>Monthly rental payment target</span><strong>' + money(settings.targets.monthlyRentalPaymentsMwk) + '</strong></div>' +
               '<div class="target-stat"><span>Monthly customer registration target</span><strong>' + settings.targets.monthlyCustomerRegistrations.toLocaleString("en-US") + '</strong></div>' +
@@ -158,6 +276,7 @@
     renderCountryMix();
     applySection(activeSection);
     applySearch(document.getElementById("dashboardSearch").value);
+    bindAnalyticsCards();
   }
 
   function renderCountryMix() {
@@ -194,6 +313,73 @@
   function stopCountryMixRotation() {
     window.clearTimeout(countryRotationTimer);
     countryRotationTimer = null;
+  }
+
+  function bindAnalyticsCards() {
+    const cards = document.querySelectorAll("#dashboardGrid .card, #settingsGrid .card");
+    cards.forEach((card, index) => {
+      if (!card.classList.contains("analytics-card-clickable")) {
+        card.classList.add("analytics-card-clickable");
+      }
+      card.classList.add(`analytics-card-tone-${index % 6}`);
+      if (!card.hasAttribute("tabindex")) card.setAttribute("tabindex", "0");
+      if (!card.hasAttribute("role")) card.setAttribute("role", "button");
+      if (!card.hasAttribute("aria-label")) card.setAttribute("aria-label", "Open card full view");
+      if (card.dataset.fullViewBound === "true") return;
+      card.dataset.fullViewBound = "true";
+      card.addEventListener("click", (event) => {
+        if (event.target.closest("button,a,input,select,textarea")) return;
+        openAnalyticsCard(card);
+      });
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openAnalyticsCard(card);
+        }
+      });
+    });
+  }
+
+  function openAnalyticsCard(card) {
+    const modal = document.getElementById("analyticsCardModal");
+    const content = document.getElementById("analyticsCardModalContent");
+    const clone = card.cloneNode(true);
+    clone.removeAttribute("role");
+    clone.removeAttribute("tabindex");
+    clone.removeAttribute("aria-label");
+    clone.dataset.fullViewBound = "true";
+    clone.classList.add("analytics-card-modal-card");
+
+    const originalCanvases = [...card.querySelectorAll("canvas")];
+    const cloneCanvases = [...clone.querySelectorAll("canvas")];
+    originalCanvases.forEach((canvas, index) => {
+      const clonedCanvas = cloneCanvases[index];
+      if (!clonedCanvas) return;
+      try {
+        const image = document.createElement("img");
+        image.src = canvas.toDataURL("image/png");
+        image.alt = canvas.getAttribute("aria-label") || "Analytics chart";
+        image.style.width = "100%";
+        image.style.height = "100%";
+        image.style.objectFit = "contain";
+        clonedCanvas.replaceWith(image);
+      } catch {
+        clonedCanvas.replaceWith(document.createTextNode("Chart preview unavailable."));
+      }
+    });
+
+    content.replaceChildren(clone);
+    modal.hidden = false;
+    modal.classList.add("visible");
+    document.body.style.overflow = "hidden";
+    document.getElementById("analyticsCardModalClose").focus();
+  }
+
+  function closeAnalyticsCard() {
+    const modal = document.getElementById("analyticsCardModal");
+    modal.classList.remove("visible");
+    modal.hidden = true;
+    document.body.style.overflow = "";
   }
 
   function renderCharts() {
@@ -384,6 +570,7 @@
       saveSettings("Dashboard settings reset to defaults.");
     });
     settingsGrid.dataset.rendered = "true";
+    bindAnalyticsCards();
   }
 
   function saveSettings(message) {
@@ -544,6 +731,7 @@
 
   function initialize() {
     loadSettings();
+    loadDailyMoneyState();
     activeSection = "overview";
     loginGate.hidden = true;
     dashboard.hidden = false;
@@ -552,6 +740,8 @@
     renderDashboard();
     startRefresh();
     startCountryMixRotation();
+    startDailyMoneyCycle();
+    scheduleLiveMetrics();
   }
 
   document.getElementById("logoutButton").addEventListener("click", () => {
@@ -592,6 +782,14 @@
 
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (settings.appearance.theme === "system") applyPreferences();
+  });
+
+  document.getElementById("analyticsCardModalClose").addEventListener("click", closeAnalyticsCard);
+  document.getElementById("analyticsCardModal").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) closeAnalyticsCard();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeAnalyticsCard();
   });
 
   initialize();
