@@ -710,6 +710,7 @@ test("authenticated rentals, encrypted ownership evidence, sales, and admin work
   assert.equal(businessReport.body.business.combinedCollectedMwk, 10700);
   assert.equal(businessReport.body.business.customerRegistrations, 1);
   assert.equal(businessReport.body.business.daily[0].customerRegistrations, 1);
+  assert.equal(businessReport.body.business.daily[0].posSalesCount, 1);
   assert.equal(businessReport.body.business.repeatRentalCustomers, 1);
   assert.equal(businessReport.body.activity.some((item) => item.title === "POS sales recorded"), true);
   assert.equal(JSON.stringify(businessReport.body).includes("customer@example.test"), false);

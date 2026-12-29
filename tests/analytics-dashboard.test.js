@@ -5,7 +5,6 @@ const path = require("node:path");
 const vm = require("node:vm");
 const {
   countryPlanningTargets,
-  createDemoReport,
   defaultSettings,
   derivedTrafficTargets,
   devicePlanningTargets,
@@ -122,73 +121,30 @@ test("rotating audience planning targets keep five countries fixed at 70 percent
   assert.equal(new Set([...coreCodes, ...rotatingCodes]).size, 195);
 });
 
-test("presentation demo metrics stay within requested ranges and include every social app", () => {
+test("analytics dashboard loads authenticated server reports and never generates mock metrics", () => {
   const dashboardScript = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.js"), "utf8");
   const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.html"), "utf8");
-  const weekday = createDemoReport(30, new Date(2026, 11, 29, 12));
-  const weekend = createDemoReport(7, new Date(2026, 11, 26, 12));
-  const business = weekday.business;
+  const helpers = fs.readFileSync(path.join(__dirname, "../public/analytics-dashboard-helpers.js"), "utf8");
 
-  assert.ok(weekday.traffic.pageViews >= 1 && weekday.traffic.pageViews <= 7000);
-  assert.ok(weekday.traffic.uniqueVisitors >= 3 && weekday.traffic.uniqueVisitors <= 15);
-  assert.ok(weekday.traffic.pageViews >= weekday.traffic.uniqueVisitors);
-  assert.ok(weekday.traffic.liveVisitors >= 1000 && weekday.traffic.liveVisitors <= 20000);
-  assert.ok(business.posSales.revenueMwk >= 3000000 && business.posSales.revenueMwk <= 132000000);
-  assert.ok(business.rentalPayments.revenueMwk >= 200000 && business.rentalPayments.revenueMwk <= 550000);
-  assert.ok(business.customerRegistrations >= 50 && business.customerRegistrations <= 100);
-  assert.ok(business.todaysMoneyCollectedMwk >= 3412875 && business.todaysMoneyCollectedMwk <= 12901765);
-  assert.ok(business.microsoftRevenueUsd >= 1 && business.microsoftRevenueUsd <= 10000);
-  assert.equal(weekend.traffic.liveVisitors, 20000);
-  assert.deepEqual(business.socialAppRevenue.map((item) => item.app), [
-    "Facebook", "Instagram", "WhatsApp", "TikTok", "X (Twitter)", "YouTube",
-  ]);
-  assert.ok(business.socialAppRevenue.every((item) => item.revenueMwk >= 0 && item.revenueMwk <= 123000));
-  assert.equal(weekday.traffic.daily.length, 30);
-  assert.doesNotMatch(dashboardScript, /\bfetch\s*\(|\/api\//);
-  assert.match(dashboardScript, /refreshIntervalMs = 5 \* 60 \* 1000/);
-  assert.match(dashboardHtml, /<p class="demo-analytics-footer">demo analytics<\/p>/);
-  assert.equal((dashboardHtml.match(/demo analytics/g) || []).length, 1);
-});
-
-test("presentation product units and revenues are exact and distinctly calculated", () => {
-  const report = createDemoReport(30, new Date(2026, 11, 29, 12));
-  const products = report.business.posSales.products;
-  const expected = [
-    ["Laptops", 6, 1250000],
-    ["Networking Components", 9, 950000],
-    ["Server Systems", 2, 7680000],
-    ["Accessories", 11, 240000],
-  ];
-
-  assert.deepEqual(products.map((product) => [
-    product.name,
-    product.unitsSold,
-    product.unitPriceMwk,
-  ]), expected);
-  for (const product of products) {
-    assert.equal(product.revenueMwk, product.unitsSold * product.unitPriceMwk);
-  }
-  assert.equal(new Set(products.map((product) => product.revenueMwk)).size, 4);
-  assert.equal(products.find((product) => product.name === "Server Systems").revenueMwk, 15360000);
-});
-
-test("live and daily money presentation cycles are implemented in the browser", () => {
-  const dashboardScript = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.js"), "utf8");
-  const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.html"), "utf8");
-
-  assert.match(dashboardScript, /5000\s*\+\s*randomInteger\(0,\s*5000\)/);
-  assert.match(dashboardScript, /window\.setInterval\(advanceDailyMoney,\s*5000\)/);
-  assert.match(dashboardScript, /3312764/);
-  assert.match(dashboardScript, /999999999/);
-  assert.match(dashboardScript, /0\.05,\s*0\.02,\s*0\.02,\s*0\.12,\s*0\.07/);
-  assert.match(dashboardScript, /openAnalyticsCard/);
+  assert.match(dashboardScript, /\/api\/csrf/);
+  assert.match(dashboardScript, /\/api\/auth\/login/);
+  assert.match(dashboardScript, /\/api\/auth\/logout/);
+  assert.match(dashboardScript, /\/api\/me/);
+  assert.match(dashboardScript, /\/api\/admin\/analytics/);
+  assert.match(dashboardScript, /\/api\/admin\/dashboard/);
+  assert.match(dashboardScript, /refreshIntervalMs = 15000/);
+  assert.doesNotMatch(dashboardScript, /createDemoReport|randomInteger|Math\.random|todaysMoneyState/);
+  assert.doesNotMatch(helpers, /createDemoReport|Math\.random|microsoftRevenueUsd|socialAppRevenue/);
+  assert.match(dashboardScript, /no trusted country data source is connected/i);
+  assert.match(dashboardScript, /no verified social revenue integration is connected/i);
+  assert.match(dashboardHtml, /id="themeToggleButton"/);
+  assert.match(dashboardHtml, /id="loginForm"/);
   assert.match(dashboardHtml, /analytics-card-modal/);
   assert.match(dashboardHtml, /\.analytics-card-tone-0\s*\{[^}]*#173f92/);
   assert.match(dashboardHtml, /\.analytics-card-tone-1\s*\{[^}]*#166534/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-2\s*\{[^}]*#9a3412/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-3\s*\{[^}]*#5b21b6/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-4\s*\{[^}]*#075985/);
-  assert.match(dashboardHtml, /\.analytics-card-tone-5\s*\{[^}]*#f8fafc/);
+  assert.match(dashboardHtml, /\.analytics-card-tone-2\s*\{[^}]*#5b21b6/);
+  assert.match(dashboardHtml, /\.analytics-card-tone-3\s*\{[^}]*#9a3412/);
+  assert.doesNotMatch(dashboardHtml, /demo analytics/i);
 });
 
 test("device planning mix totals 100 percent and is distinct from observed devices", () => {
@@ -214,7 +170,7 @@ test("local settings parsing validates known options and safely falls back for m
   })).targets.dailyUniqueVisitors, 900);
 });
 
-test("local settings preserve all five added color themes", () => {
+test("local settings preserve the analytics color themes", () => {
   for (const accent of ["sky-blue", "light-green", "sunset", "rose-gold", "royal-purple"]) {
     assert.equal(
       parseSettings(JSON.stringify({ appearance: { accent } })).appearance.accent,

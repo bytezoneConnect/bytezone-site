@@ -15,7 +15,7 @@
       color-scheme: light;
       --navy: #0a1633;
       --gold: #e8b84b;
-      --canvas: #f3f2f1;
+      --canvas: #f1f6ff;
       --ink: #1b1a19;
       --muted: #605e5c;
       --line: #e6e5e3;
@@ -27,7 +27,7 @@
       text-rendering: optimizeLegibility;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); }
+    body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at 86% 0%,rgba(75,139,235,.10),transparent 36%),var(--canvas); color: var(--ink); }
     button, input, select { font: inherit; }
     button { cursor: pointer; }
     [hidden] { display: none !important; }
@@ -52,7 +52,7 @@
     .return-link:hover { text-decoration: underline; }
 
     .dashboard-shell { min-height: 100vh; display: flex; }
-    .sidebar { position: fixed; z-index: 12; inset: 0 auto 0 0; width: 248px; display: flex; flex-direction: column; padding: 20px 14px 16px; background: var(--navy); color: white; transition: width .22s,transform .22s; }
+    .sidebar { position: fixed; z-index: 12; inset: 0 auto 0 0; width: 248px; display: flex; flex-direction: column; padding: 20px 14px 16px; background: linear-gradient(165deg,#0b1a3b,#071228); color: white; transition: width .22s,transform .22s; }
     .sidebar-brand { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 8px; overflow: hidden; white-space: nowrap; }
     .sidebar-brand-image { display: block; width: 54px; height: 36px; flex: 0 0 54px; object-fit: contain; object-position: center; }
     .brand-name { font-size: 14px; font-weight: 700; }
@@ -62,7 +62,7 @@
     .nav-item { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 14px; padding: 0 12px; overflow: hidden; border: 0; border-radius: 6px; background: transparent; color: #d7deeb; text-align: left; white-space: nowrap; transition: background .2s,color .2s; }
     .nav-item svg { width: 19px; height: 19px; flex: 0 0 19px; fill: none; stroke: currentColor; stroke-width: 1.7; }
     .nav-item:hover { background: rgba(255,255,255,.09); color: white; }
-    .nav-item.active { background: rgba(232,184,75,.16); color: var(--gold); box-shadow: inset 3px 0 var(--gold); }
+    .nav-item.active { background: rgba(37,99,235,.28); color: #b7d2ff; box-shadow: inset 3px 0 #60a5fa; }
     .sidebar-foot { margin-top: auto; padding: 13px 10px 0; border-top: 1px solid rgba(255,255,255,.12); color: #9eabc2; font-size: 11px; line-height: 1.7; }
     .workspace { width: calc(100% - 248px); min-width: 0; margin-left: 248px; transition: width .22s,margin .22s; }
     .topbar { position: sticky; z-index: 8; top: 0; min-height: 70px; display: flex; align-items: center; gap: 18px; padding: 0 30px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.95); backdrop-filter: blur(12px); }
@@ -70,6 +70,10 @@
     .icon-button:hover { border-color: var(--line); background: #faf9f8; }
     .icon-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; }
     .menu-button { display: none; }
+    .topbar-brand { display: grid; gap: 3px; flex: 0 0 auto; color: var(--navy); }
+    .topbar-brand strong { font-size: 15px; letter-spacing: -.035em; }
+    .topbar-brand strong span { color: #2563eb; }
+    .topbar-brand small { color: #69758a; font-size: 10px; }
     .search-box { position: relative; width: min(320px,30vw); }
     .search-box svg { position: absolute; top: 11px; left: 12px; width: 17px; height: 17px; fill: none; stroke: #777; stroke-width: 1.8; pointer-events: none; }
     .search-box input { width: 100%; height: 38px; padding: 0 12px 0 38px; border: 1px solid #d2d0ce; border-radius: 5px; outline: 0; background: #faf9f8; font-size: 13px; }
@@ -81,6 +85,8 @@
     .avatar { width: 34px; height: 34px; display: block; border: 1px solid #e8eef8; border-radius: 50%; background: #e8eef8; object-fit: cover; object-position: center; }
     .profile-name { color: #333; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .logout-button { height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 5px; background: white; color: #49474b; font-size: 12px; white-space: nowrap; }
+    .logout-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .logout-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
     .logout-button:hover { border-color: #c4314b; color: #a4262c; }
     .site-link { color: #315a9a; font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
     .site-link:hover { text-decoration: underline; }
@@ -99,9 +105,8 @@
     .export-button:hover { border-color: #7d7a78; background: #faf9f8; }
     .export-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
     .dashboard-grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 16px; align-items: stretch; transition: opacity .24s ease; }
-    .dashboard-grid.demo-refreshing { opacity: .58; }
-    .demo-analytics-footer { margin: 18px 2px 0; color: #8b8e95; font-size: 9px; line-height: 1.4; text-align: right; text-transform: none; }
-    .card { position: relative; isolation: isolate; min-width: 0; overflow: hidden; border: 1px solid rgba(23,40,67,.045); border-radius: 12px; background: white; box-shadow: var(--shadow); transition: transform .2s,box-shadow .2s; }
+    .dashboard-grid.analytics-refreshing { opacity: .78; }
+    .card { position: relative; isolation: isolate; min-width: 0; overflow: hidden; border: 1px solid rgba(23,40,67,.07); border-radius: 12px; background: rgba(255,255,255,.92); box-shadow: var(--shadow); backdrop-filter: blur(14px); transition: transform .2s,box-shadow .2s; }
     .card::after { position: absolute; z-index: 0; right: 12px; bottom: 10px; width: 96px; height: 96px; background: url("../images/97.png") center / contain no-repeat; content: ""; opacity: .18; pointer-events: none; }
     .card > * { position: relative; z-index: 1; }
     .card:hover { transform: translateY(-3px); box-shadow: 0 6px 15px rgba(20,33,61,.09),0 16px 34px rgba(20,33,61,.05); }
@@ -109,8 +114,8 @@
     .analytics-card-clickable:focus-visible { outline: 3px solid #315a9a; outline-offset: 3px; }
     .analytics-card-tone-0 { background: linear-gradient(135deg,#173f92,#2563eb) !important; border-color: #93c5fd !important; color: #fff !important; }
     .analytics-card-tone-1 { background: linear-gradient(135deg,#166534,#22c55e) !important; border-color: #86efac !important; color: #fff !important; }
-    .analytics-card-tone-2 { background: linear-gradient(135deg,#9a3412,#c2410c) !important; border-color: #fdba74 !important; color: #fff !important; }
-    .analytics-card-tone-3 { background: linear-gradient(135deg,#5b21b6,#7c3aed) !important; border-color: #c4b5fd !important; color: #fff !important; }
+    .analytics-card-tone-2 { background: linear-gradient(135deg,#5b21b6,#7c3aed) !important; border-color: #c4b5fd !important; color: #fff !important; }
+    .analytics-card-tone-3 { background: linear-gradient(135deg,#9a3412,#c2410c) !important; border-color: #fdba74 !important; color: #fff !important; }
     .analytics-card-tone-4 { background: linear-gradient(135deg,#075985,#0284c7) !important; border-color: #7dd3fc !important; color: #fff !important; }
     .analytics-card-tone-5 { background: #f8fafc !important; border-color: #60a5fa !important; color: #172033 !important; }
     .analytics-card-tone-0 *,.analytics-card-tone-1 *,.analytics-card-tone-2 *,.analytics-card-tone-3 *,.analytics-card-tone-4 * {
@@ -141,17 +146,21 @@
     .analytics-card-modal-close { position: absolute; z-index: 3; right: 14px; top: 14px; width: 38px; height: 38px; border: 1px solid #c8cdd6; border-radius: 50%; background: white; color: #202127; font-size: 22px; line-height: 1; }
     .analytics-card-modal-card canvas { max-width: 100%; }
     .kpi-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
-    .kpi-card { padding: 17px 18px 13px; }
+    .kpi-card { min-height: 132px; padding: 18px 20px 15px; border-radius: 15px; box-shadow: 0 10px 24px rgba(14,32,63,.12); }
+    .kpi-card::after { width: 105px; height: 105px; right: 4px; bottom: -16px; opacity: .22; }
     .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .kpi-label { color: #5f5d5b; font-size: 12px; font-weight: 500; }
     .kpi-icon { width: 33px; height: 33px; display: grid; place-items: center; border-radius: 9px; background: #f2f4f8; color: var(--navy); }
     .kpi-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
-    .kpi-value { margin: 13px 0 8px; color: #161820; font-size: clamp(20px,2.3vw,27px); font-weight: 700; letter-spacing: -.04em; white-space: nowrap; }
+    .kpi-value { margin: 13px 0 8px; color: #161820; font-size: clamp(20px,2.3vw,27px); font-weight: 800; letter-spacing: -.04em; white-space: nowrap; }
     .kpi-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .trend-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: 999px; background: #eaf5ee; color: var(--green); font-size: 10px; font-weight: 700; white-space: nowrap; }
     .trend-badge.negative { background: #fde7e9; color: var(--red); }
     .trend-badge svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; }
     .trend-caption { overflow: hidden; color: #777; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .kpi-card .trend-caption { color: rgba(255,255,255,.92); font-size: 10px; font-weight: 600; }
+    .kpi-card .kpi-icon { width: 40px; height: 40px; border: 1px solid rgba(255,255,255,.35); border-radius: 12px; background: rgba(255,255,255,.14); color: white; }
+    .kpi-card .kpi-icon svg { width: 22px; height: 22px; }
     .sparkline { width: 70px; height: 25px; flex: 0 0 auto; }
     .sparkline polyline { fill: none; stroke: #1b8b57; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     .chart-card,.metric-card { min-width: 0; padding: 17px 18px 14px; }
@@ -186,6 +195,14 @@
     .progress-fill { height: 100%; border-radius: inherit; background: #4169a1; }
     .progress-fill.gold { background: var(--gold); }
     .progress-fill.green { background: #21a366; }
+    .progress-fill.purple { background: #8b5cf6; }
+    .progress-fill.orange { background: #f97316; }
+    .skeleton { display: block; overflow: hidden; border-radius: 7px; background: linear-gradient(90deg,#e7ebf2 25%,#f6f8fb 40%,#e7ebf2 65%); background-size: 300% 100%; animation: skeleton-shimmer 1.4s ease infinite; }
+    .skeleton-title { width: 42%; height: 13px; margin-bottom: 20px; }
+    .skeleton-value { width: 64%; height: 27px; margin-bottom: 12px; }
+    .skeleton-caption { width: 76%; height: 9px; }
+    .skeleton-chart { height: 150px; margin-top: 20px; }
+    @keyframes skeleton-shimmer { to { background-position: -150% 0; } }
     .uptime-value { display: flex; align-items: center; gap: 9px; margin: 20px 0 4px; color: var(--green); font-size: 30px; font-weight: 700; letter-spacing: -.04em; }
     .status-dot { width: 9px; height: 9px; display: inline-block; border-radius: 50%; background: #21a366; box-shadow: 0 0 0 4px #e6f4ea; }
     .status-caption { color: #73716f; font-size: 11px; }
@@ -255,6 +272,11 @@
       .chart-card.small { grid-column: span 5; }
       .metric-card,.metric-card.wide { grid-column: span 6; }
     }
+    @media (max-width:980px) {
+      .topbar { gap: 10px; padding-right: 18px; padding-left: 18px; }
+      .search-box { width: min(220px,24vw); }
+      .topbar-brand small { display: none; }
+    }
     @media (max-width:760px) {
       .sidebar { width: 248px; transform: translateX(-100%); box-shadow: 12px 0 30px rgba(0,0,0,.16); }
       .sidebar.mobile-open { transform: translateX(0); }
@@ -267,6 +289,7 @@
       .topbar { min-height: 62px; gap: 8px; padding: 0 14px; }
       .menu-button { display: grid; }
       .collapse-button { display: none; }
+      .topbar-brand { display: none; }
       .search-box { width: min(200px,32vw); }
       .search-box input,.date-select { height: 36px; }
       .profile-name { display: none; }
@@ -283,7 +306,9 @@
       .search-box svg { left: 10px; }
       .topbar { gap: 5px; padding: 0 10px; }
       .date-select { width: 106px; padding-left: 7px; font-size: 10px; }
-      .notification-wrap .icon-button { width: 32px; }
+      #notificationsButton,#refreshButton { display: none; }
+      .logout-button { width: 34px; padding: 0; justify-content: center; }
+      .logout-label { display: none; }
       .profile { display: none; }
       .logout-button { height: 32px; }
       .page-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
@@ -309,11 +334,13 @@
     .dashboard-shell[data-font="system"] { font-family: system-ui,-apple-system,"Segoe UI",sans-serif; }
     .dashboard-shell[data-font="arial"] { font-family: Arial,Helvetica,sans-serif; }
     .dashboard-shell[data-font="inter"] { font-family: Inter,"Segoe UI",Arial,sans-serif; }
-    .dashboard-shell.analytics-dark { background: #101725; color: #e7eaf0; }
+    .dashboard-shell.analytics-dark { background: radial-gradient(ellipse at 78% -8%,rgba(39,93,191,.22),transparent 40%),#08152b; color: #e7eaf0; }
     .analytics-dark .topbar { border-color: #2a3548; background: rgba(22,31,47,.96); }
+    .analytics-dark .topbar-brand { color: #f0f4fb; }
+    .analytics-dark .topbar-brand small { color: #b2bdcc; }
     .analytics-dark .main-content,.analytics-dark .page-heading h1,.analytics-dark .card-heading h2,.analytics-dark .metric-card h2,
     .analytics-dark .settings-card h2,.analytics-dark .kpi-value,.analytics-dark .stat-primary strong { color: #e7eaf0; }
-    .analytics-dark .card { border-color: #2b374b; background: #192437; box-shadow: 0 7px 24px rgba(0,0,0,.2); }
+    .analytics-dark .card { border-color: rgba(135,164,218,.18); background: rgba(18,33,57,.92); box-shadow: 0 9px 28px rgba(0,0,0,.24); }
     .analytics-dark .stat-tile,.analytics-dark .target-period,.analytics-dark .target-stat,
     .analytics-dark .setting-field input,.analytics-dark .setting-field select,
     .analytics-dark .settings-button:not(.primary),.analytics-dark .date-select,
@@ -326,6 +353,7 @@
     .analytics-dark th,.analytics-dark td,.analytics-dark .feed-row,.analytics-dark .country-target-row { border-color: #303c50; color: #d7deeb; }
     .analytics-dark .settings-button.primary { color: white; }
     .analytics-dark .analytics-empty { border-color: #46536a; color: #c0c8d4; }
+    .analytics-dark .skeleton { background: linear-gradient(90deg,#27354a 25%,#34445d 40%,#27354a 65%); background-size: 300% 100%; }
     .analytics-dark .site-link { color: #91b9ff; }
     .analytics-dark .target-stat strong,.analytics-dark .target-period strong,
     .analytics-dark .country-target-row strong { color: #e7eaf0; }
@@ -342,9 +370,23 @@
   </style>
 </head>
 <body>
-  <section class="login-screen" id="loginGate" hidden></section>
+  <section class="login-screen" id="loginGate" aria-labelledby="loginTitle" hidden>
+    <form class="login-card" id="loginForm">
+      <img class="login-brand-image" src="/images/Image%201.png" alt="ByteZoneConnect">
+      <h1 id="loginTitle">ByteZoneConnect Analytics</h1>
+      <p class="login-subtitle">Internal dashboard · Authorized access only</p>
+      <label class="field-label" for="adminEmail">Admin email</label>
+      <input id="adminEmail" class="auth-input" type="email" autocomplete="username" required aria-describedby="loginError">
+      <label class="field-label" for="adminPassword" style="margin-top:16px">Password</label>
+      <input id="adminPassword" class="auth-input" type="password" autocomplete="current-password" required aria-describedby="loginError">
+      <p class="login-error" id="loginError" role="alert" aria-live="polite"></p>
+      <button class="unlock-button" id="loginButton" type="submit">Sign in</button>
+      <p class="login-note">Sign in with your ByteZone administrator account.</p>
+      <a class="return-link" href="/">Back to ByteZoneConnect</a>
+    </form>
+  </section>
 
-  <div class="dashboard-shell" id="dashboard">
+  <div class="dashboard-shell" id="dashboard" hidden>
     <div class="mobile-scrim" id="mobileScrim"></div>
     <aside class="sidebar" id="sidebar" aria-label="Dashboard navigation">
       <div class="sidebar-brand">
@@ -377,6 +419,9 @@
         <button class="nav-item" type="button" data-section="settings" title="Analytics settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg><span class="nav-label">Settings</span>
         </button>
+        <button class="nav-item" type="button" data-action="logout" title="Sign out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 16l4-4-4-4M18 12H9"/></svg><span class="nav-label">Logout</span>
+        </button>
       </nav>
       <div class="sidebar-foot">Analytics Center<br>Dashboard workspace</div>
     </aside>
@@ -388,6 +433,7 @@
         <button class="icon-button collapse-button" id="collapseButton" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h13"/></svg>
         </button>
+        <div class="topbar-brand"><strong>ByteZoneConnect <span>Analytics</span></strong><small>Real-time insights · Smarter decisions</small></div>
         <label class="search-box">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
           <input id="dashboardSearch" type="search" placeholder="Search dashboard" aria-label="Search dashboard">
@@ -398,8 +444,17 @@
         <select class="date-select" id="dateFilter" aria-label="Date filter">
           <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option>
         </select>
+        <button class="icon-button" id="notificationsButton" type="button" aria-label="Notifications" title="Notifications">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+        </button>
+        <button class="icon-button" id="themeToggleButton" type="button" aria-label="Switch color theme" title="Switch color theme"></button>
+        <button class="icon-button" id="refreshButton" type="button" aria-label="Refresh analytics" title="Refresh analytics">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.6-2L20 12M4 12l2.9 5a7 7 0 0 0 11.6-2"/></svg>
+        </button>
         <div class="profile"><img class="avatar" src="../images/97.png" alt="" aria-hidden="true"><span class="profile-name" id="adminName">Administrator</span></div>
-        <button class="logout-button" id="logoutButton" type="button">Refresh</button>
+        <button class="logout-button" id="logoutButton" type="button" aria-label="Logout">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 16l4-4-4-4M18 12H9"/></svg><span class="logout-label">Logout</span>
+        </button>
       </header>
       <div class="main-content">
         <div class="page-heading">
@@ -412,7 +467,6 @@
         </div>
         <div class="dashboard-grid" id="dashboardGrid"></div>
         <div class="settings-grid" id="settingsGrid" hidden></div>
-        <p class="demo-analytics-footer">demo analytics</p>
       </div>
     </main>
   </div>
@@ -423,7 +477,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="analytics-dashboard-helpers.js?v=20261234"></script>
-  <script src="admin-analytics.js?v=20261234"></script>
+  <script src="analytics-dashboard-helpers.js?v=20261235"></script>
+  <script src="admin-analytics.js?v=20261235"></script>
 </body>
 </html>
