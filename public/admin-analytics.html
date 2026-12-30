@@ -82,9 +82,9 @@
     .search-box input:focus { border-color: #315a9a; box-shadow: 0 0 0 2px rgba(49,90,154,.13); background: white; }
     .topbar-spacer { flex: 1; }
     .date-select { height: 38px; max-width: 145px; padding: 0 31px 0 11px; border: 1px solid #d2d0ce; border-radius: 5px; background: white; color: #34333a; font-size: 12px; }
-    .mode-switch { display: flex; flex: 0 0 auto; gap: 3px; padding: 3px; border: 1px solid #dbe3f1; border-radius: 9px; background: #edf2fb; }
-    .mode-button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #526179; font-size: 11px; font-weight: 700; }
-    .mode-button.active { background: #fff; color: #173f92; box-shadow: 0 1px 5px rgba(27,52,94,.14); }
+    .mode-switch { min-width: 46px; height: 36px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; padding: 0 8px; border: 1px solid #cbd7e8; border-radius: 9px; background: #edf2fb; color: #173f92; font-size: 11px; font-weight: 800; letter-spacing: .04em; box-shadow: 0 1px 4px rgba(27,52,94,.12); transition: background .2s,border-color .2s,transform .2s; }
+    .mode-switch:hover { border-color: #8ca9d4; background: #e2ecff; transform: translateY(-1px); }
+    .mode-switch:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
     .demo-analytics-footer { margin: 18px 2px 0; color: #8b8e95; font-size: 9px; line-height: 1.4; text-align: right; text-transform: lowercase; }
     .notification-wrap { position: relative; }
     .profile { display: flex; align-items: center; gap: 9px; }
@@ -138,6 +138,9 @@
     .analytics-card-tone-2 .card-heading p,.analytics-card-tone-2 .subheading,.analytics-card-tone-2 .status-caption,
     .analytics-card-tone-3 .card-heading p,.analytics-card-tone-3 .subheading,.analytics-card-tone-3 .status-caption,
     .analytics-card-tone-4 .card-heading p,.analytics-card-tone-4 .subheading,.analytics-card-tone-4 .status-caption { opacity: 1; }
+    .analytics-card-tone-0 .trend-badge,.analytics-card-tone-1 .trend-badge,
+    .analytics-card-tone-2 .trend-badge,.analytics-card-tone-3 .trend-badge,
+    .analytics-card-tone-4 .trend-badge { background: rgba(255,255,255,.18) !important; color: #fff !important; }
     .analytics-card-tone-0 td,.analytics-card-tone-0 th,.analytics-card-tone-1 td,.analytics-card-tone-1 th,
     .analytics-card-tone-2 td,.analytics-card-tone-2 th,.analytics-card-tone-3 td,.analytics-card-tone-3 th,
     .analytics-card-tone-4 td,.analytics-card-tone-4 th { border-color: rgba(255,255,255,.24) !important; }
@@ -315,8 +318,7 @@
       #notificationsButton,#refreshButton { display: none; }
       .menu-button,.icon-button { width: 32px; height: 32px; }
       .date-select { width: 92px; }
-      .mode-switch { gap: 1px; padding: 2px; }
-      .mode-button { min-height: 28px; padding: 0 6px; font-size: 10px; }
+      .mode-switch { min-width: 40px; height: 32px; padding: 0 6px; font-size: 10px; }
       .logout-button { width: 34px; padding: 0; justify-content: center; }
       .logout-label { display: none; }
       .profile { display: none; }
@@ -346,8 +348,15 @@
     .dashboard-shell[data-font="inter"] { font-family: Inter,"Segoe UI",Arial,sans-serif; }
     .dashboard-shell.analytics-dark { background: radial-gradient(ellipse at 78% -8%,rgba(39,93,191,.22),transparent 40%),#08152b; color: #e7eaf0; }
     .analytics-dark .topbar { border-color: #2a3548; background: rgba(22,31,47,.96); }
+    .analytics-card-modal-card.analytics-dark { border-color: #465873; color: #e7eaf0; }
     .analytics-dark .topbar-brand { color: #f0f4fb; }
     .analytics-dark .topbar-brand small { color: #b2bdcc; }
+    .analytics-dark .profile-name,.analytics-dark .icon-button { color: #d7e0ee; }
+    .analytics-dark .icon-button:hover { border-color: #465873; background: #26364d; }
+    .analytics-dark .search-box svg { stroke: #b2bdcc; }
+    .analytics-dark .mode-switch { border-color: #526581; background: #1c2b43; color: #e7efff; }
+    .analytics-dark .mode-switch:hover { border-color: #86a9dc; background: #2a4060; }
+    .analytics-dark .demo-analytics-footer { color: #c1ccdc; }
     .analytics-dark .main-content,.analytics-dark .page-heading h1,.analytics-dark .card-heading h2,.analytics-dark .metric-card h2,
     .analytics-dark .settings-card h2,.analytics-dark .kpi-value,.analytics-dark .stat-primary strong { color: #e7eaf0; }
     .analytics-dark .card { border-color: rgba(135,164,218,.18); background: rgba(18,33,57,.92); box-shadow: 0 9px 28px rgba(0,0,0,.24); }
@@ -359,7 +368,18 @@
     .analytics-dark .target-period span,.analytics-dark .target-stat span,.analytics-dark .planning-note,
     .analytics-dark .settings-card > p,.analytics-dark .status-caption,.analytics-dark .subheading,
     .analytics-dark .card-heading p,.analytics-dark .kpi-label,.analytics-dark .page-heading p,
-    .analytics-dark .heading-meta,.analytics-dark .stat-primary span,.analytics-dark .stat-tile span { color: #b2bdcc; }
+    .analytics-dark .heading-meta,.analytics-dark .stat-primary span,.analytics-dark .stat-tile span,
+    .analytics-dark .progress-label,.analytics-dark .progress-label strong,.analytics-dark .legend-item,
+    .analytics-dark .trend-caption,.analytics-dark .feed-copy strong,.analytics-dark .feed-copy span { color: #c4cfde; }
+    .analytics-dark .stat-tile strong { color: #f1f5fb; }
+    .analytics-dark .progress-track { background: #34445c; }
+    .analytics-dark .chart-tabs { background: #17263b; }
+    .analytics-dark .chart-tab { color: #c4cfde; }
+    .analytics-dark .chart-tab.active { background: #31435d; color: #fff; }
+    .analytics-dark .feed-time { color: #b2bdcc; }
+    .analytics-dark .export-button { border-color: #465873; background: #202d42; color: #e7eaf0; }
+    .analytics-dark .export-button:hover { background: #2a3a53; }
+    .analytics-dark .logout-button { border-color: #465873; background: #202d42; color: #e7eaf0; }
     .analytics-dark th,.analytics-dark td,.analytics-dark .feed-row,.analytics-dark .country-target-row { border-color: #303c50; color: #d7deeb; }
     .analytics-dark .settings-button.primary { color: white; }
     .analytics-dark .analytics-empty { border-color: #46536a; color: #c0c8d4; }
@@ -455,10 +475,7 @@
         <select class="date-select" id="dateFilter" aria-label="Date filter">
           <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option>
         </select>
-        <div class="mode-switch" role="group" aria-label="Analytics data mode">
-          <button class="mode-button active" type="button" data-analytics-mode="real" aria-pressed="true">Real</button>
-          <button class="mode-button" type="button" data-analytics-mode="demo" aria-pressed="false">Demo</button>
-        </div>
+        <button class="mode-switch" id="analyticsModeToggle" type="button" aria-label="Switch to demo analytics" aria-pressed="false" title="Toggle analytics source">BZC</button>
         <button class="icon-button" id="notificationsButton" type="button" aria-label="Notifications" title="Notifications">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
         </button>

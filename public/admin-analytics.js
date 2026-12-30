@@ -133,11 +133,9 @@
   }
 
   function updateModeControls() {
-    document.querySelectorAll("[data-analytics-mode]").forEach((button) => {
-      const active = button.dataset.analyticsMode === mode;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", String(active));
-    });
+    const modeToggle = document.getElementById("analyticsModeToggle");
+    modeToggle.setAttribute("aria-label", mode === "demo" ? "Switch to real analytics" : "Switch to demo analytics");
+    modeToggle.setAttribute("aria-pressed", String(mode === "demo"));
     document.getElementById("demoAnalyticsFooter").hidden = mode !== "demo";
     document.getElementById("adminName").textContent =
       mode === "demo" && !hasAdminSession ? "Demo preview" : adminDisplayName;
@@ -513,6 +511,7 @@
     clone.removeAttribute("aria-label");
     clone.dataset.fullViewBound = "true";
     clone.classList.add("analytics-card-modal-card");
+    clone.classList.toggle("analytics-dark", dashboard.classList.contains("analytics-dark"));
     const cardBackground = window.getComputedStyle(card).backgroundColor;
     clone.style.background = cardBackground === "rgba(0, 0, 0, 0)" ? "#173f92" : cardBackground;
 
@@ -1047,8 +1046,8 @@
     }
   }
 
-  document.querySelectorAll("[data-analytics-mode]").forEach((button) => {
-    button.addEventListener("click", () => setAnalyticsMode(button.dataset.analyticsMode));
+  document.getElementById("analyticsModeToggle").addEventListener("click", () => {
+    setAnalyticsMode(mode === "demo" ? "real" : "demo");
   });
   document.getElementById("demoPreviewButton").addEventListener("click", () => setAnalyticsMode("demo"));
   document.getElementById("logoutButton").addEventListener("click", logout);

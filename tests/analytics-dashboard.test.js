@@ -165,7 +165,8 @@ test("analytics dashboard keeps authenticated reporting and provides a separate 
   assert.match(dashboardScript, /\/api\/admin\/dashboard/);
   assert.match(dashboardScript, /refreshIntervalMs = 15000/);
   assert.match(dashboardScript, /createDemoReport/);
-  assert.match(dashboardScript, /data-analytics-mode/);
+  assert.match(dashboardScript, /analyticsModeToggle/);
+  assert.match(dashboardScript, /mode === "demo" \? "real" : "demo"/);
   assert.match(dashboardScript, /Sign in with an administrator account to load real analytics/);
   assert.match(dashboardScript, /5 \* 60 \* 1000/);
   assert.match(dashboardScript, /demoMoneyAmount = 3312764/);
@@ -181,9 +182,11 @@ test("analytics dashboard keeps authenticated reporting and provides a separate 
   assert.match(dashboardHtml, /\.analytics-card-tone-1\s*\{[^}]*#166534/);
   assert.match(dashboardHtml, /\.analytics-card-tone-2\s*\{[^}]*#5b21b6/);
   assert.match(dashboardHtml, /\.analytics-card-tone-3\s*\{[^}]*#9a3412/);
+  assert.match(dashboardHtml, /\.analytics-dark \.stat-tile strong/);
+  assert.match(dashboardHtml, /\.analytics-dark \.progress-label/);
   assert.match(dashboardHtml, /id="demoPreviewButton"/);
-  assert.match(dashboardHtml, /data-analytics-mode="real"/);
-  assert.match(dashboardHtml, /data-analytics-mode="demo"/);
+  assert.match(dashboardHtml, /id="analyticsModeToggle"[^>]*>BZC<\/button>/);
+  assert.doesNotMatch(dashboardHtml, /data-analytics-mode="(?:real|demo)"/);
   assert.match(dashboardHtml, /<p class="demo-analytics-footer" id="demoAnalyticsFooter" hidden>demo analytics<\/p>/);
 });
 
