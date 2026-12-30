@@ -191,7 +191,7 @@ test("analytics dashboard keeps authenticated reporting and provides a separate 
   assert.match(dashboardHtml, /<p class="demo-analytics-footer" id="demoAnalyticsFooter" hidden>demo analytics<\/p>/);
 });
 
-test("advanced product and operations panels are isolated to the mock-data mode", () => {
+test("advanced product and operations panels are isolated to the BYTEZONE data mode", () => {
   const dashboardScript = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.js"), "utf8");
   const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.html"), "utf8");
   const demoBuilder = dashboardScript.slice(
@@ -206,6 +206,8 @@ test("advanced product and operations panels are isolated to the mock-data mode"
   assert.match(dashboardScript, /if \(mode === "demo"\) \{\s*document\.getElementById\("dashboardGrid"\)\.insertAdjacentHTML\("beforeend", renderDemoAdvancedDashboard\(\)\)/);
   assert.match(dashboardScript, /setInterval\(advanceDemoAdvancedMetrics, 3000\)/);
   assert.doesNotMatch(demoBuilder, /fetch\(|request\(/);
+  assert.doesNotMatch(demoBuilder, /\bmock\b/i);
+  assert.match(demoBuilder, /BYTEZONE/);
   for (const feature of [
     "POSTHOG PRODUCT ANALYTICS", "DAU", "WAU", "MAU", "Cohort analysis",
     "CONVERSION FUNNEL", "Top events", "SESSION REPLAY", "B WINS",
