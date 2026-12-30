@@ -46,6 +46,13 @@
     .field-label { display: block; margin-bottom: 8px; color: #333; font-size: 13px; font-weight: 600; }
     .auth-input { width: 100%; height: 46px; padding: 0 13px; border: 1px solid #8a8886; border-radius: 5px; background: #fff; outline: 0; }
     .auth-input:focus { border-color: #315a9a; box-shadow: 0 0 0 2px rgba(49,90,154,.18); }
+    .password-input-wrap { position: relative; }
+    .password-input { padding-right: 46px; }
+    .password-toggle { position: absolute; top: 4px; right: 5px; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: #526078; }
+    .password-toggle:hover { background: #edf2fb; color: #173f92; }
+    .password-toggle:focus-visible { outline: 2px solid #315a9a; outline-offset: 1px; }
+    .password-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .password-toggle[aria-pressed="true"] .eye-slash { display: none; }
     .login-error { min-height: 21px; margin: 9px 0 12px; color: var(--red); font-size: 13px; }
     .unlock-button { width: 100%; min-height: 46px; border: 0; border-radius: 5px; background: var(--navy); color: white; font-weight: 600; transition: background .2s,transform .2s; }
     .unlock-button:hover { background: #1b376a; transform: translateY(-1px); }
@@ -566,7 +573,12 @@
       <label class="field-label" for="adminEmail">Admin email</label>
       <input id="adminEmail" class="auth-input" type="email" autocomplete="username" required aria-describedby="loginError">
       <label class="field-label" for="adminPassword" style="margin-top:16px">Password</label>
-      <input id="adminPassword" class="auth-input" type="password" autocomplete="current-password" required aria-describedby="loginError">
+      <div class="password-input-wrap">
+        <input id="adminPassword" class="auth-input password-input" type="password" autocomplete="current-password" required aria-describedby="loginError">
+        <button class="password-toggle" id="passwordVisibilityToggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="adminPassword">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg>
+        </button>
+      </div>
       <p class="login-error" id="loginError" role="alert" aria-live="polite"></p>
       <button class="unlock-button" id="loginButton" type="submit">Sign in</button>
       <p class="login-note">Sign in with your ByteZone administrator account.</p>

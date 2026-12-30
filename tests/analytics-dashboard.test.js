@@ -177,6 +177,10 @@ test("analytics dashboard keeps authenticated reporting and provides a separate 
   assert.match(dashboardScript, /no verified social revenue integration is connected/i);
   assert.match(dashboardHtml, /id="themeToggleButton"/);
   assert.match(dashboardHtml, /id="loginForm"/);
+  assert.match(dashboardHtml, /id="passwordVisibilityToggle"[^>]*aria-label="Show password"/);
+  assert.match(dashboardHtml, /class="eye-slash"/);
+  assert.match(dashboardScript, /passwordInput\.type = shouldShowPassword \? "text" : "password"/);
+  assert.match(dashboardScript, /setAttribute\("aria-pressed", String\(shouldShowPassword\)\)/);
   assert.match(dashboardHtml, /analytics-card-modal/);
   assert.match(dashboardHtml, /\.analytics-card-tone-0\s*\{[^}]*#173f92/);
   assert.match(dashboardHtml, /\.analytics-card-tone-1\s*\{[^}]*#166534/);

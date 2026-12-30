@@ -6,6 +6,7 @@
   const loginForm = document.getElementById("loginForm");
   const emailInput = document.getElementById("adminEmail");
   const passwordInput = document.getElementById("adminPassword");
+  const passwordVisibilityToggle = document.getElementById("passwordVisibilityToggle");
   const loginError = document.getElementById("loginError");
   const charts = {};
   const apiBaseUrl = window.location.port === "5500"
@@ -1547,6 +1548,12 @@
     refreshReport();
   });
   loginForm.addEventListener("submit", handleLogin);
+  passwordVisibilityToggle.addEventListener("click", () => {
+    const shouldShowPassword = passwordInput.type === "password";
+    passwordInput.type = shouldShowPassword ? "text" : "password";
+    passwordVisibilityToggle.setAttribute("aria-pressed", String(shouldShowPassword));
+    passwordVisibilityToggle.setAttribute("aria-label", shouldShowPassword ? "Hide password" : "Show password");
+  });
   document.getElementById("themeToggleButton").addEventListener("click", () => {
     settings = {
       ...settings,
