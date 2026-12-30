@@ -38,6 +38,8 @@
   let demoLiveTimer = null;
   let demoMoneyTimer = null;
   let demoMidnightTimer = null;
+  let demoAdvancedTimer = null;
+  let demoAdvancedData = null;
   let demoMoneyAmount = 3312764;
   let demoMoneyDate = "";
   let demoMoneyIncrementIndex = 0;
@@ -132,6 +134,247 @@
     };
   }
 
+  function createDemoAdvancedData() {
+    const dates = (count) => Array.from({ length: count }, (_, index) => index + 1);
+    const trend = (count, minimum, maximum) =>
+      dates(count).map(() => demoRandomInteger(minimum, maximum));
+    return {
+      dau: demoRandomInteger(18000, 32000),
+      wau: demoRandomInteger(95000, 160000),
+      mau: demoRandomInteger(310000, 520000),
+      retention: demoRandomInteger(35, 54),
+      conversion: Number((Math.random() * 3 + 2.5).toFixed(2)),
+      online: demoRandomInteger(800, 5200),
+      avgResponse: 184,
+      uptime: 99.98,
+      pageSpeed: 96,
+      errorRate: 0.02,
+      growthPrediction: 16.8,
+      churnRisk: 6.8,
+      blockedBots: 18,
+      suspiciousLogins: 3,
+      threatSignals: 7,
+      activeUsers: trend(30, 1200, 7500),
+      responseTime: trend(24, 100, 320),
+      errors: Array.from({ length: 24 }, () => Number((Math.random() * .04 + .01).toFixed(3))),
+      eventCounts: [
+        demoRandomInteger(18000, 42000),
+        demoRandomInteger(4200, 9800),
+        demoRandomInteger(1100, 3700),
+        demoRandomInteger(300, 1200),
+      ],
+      funnel: [100, 42, 18, 8],
+      forecastTraffic: trend(30, 4000, 11000),
+      forecastRevenue: trend(30, 1600000, 9200000),
+      forecastLeads: trend(30, 60, 240),
+      mapCities: [
+        { name: "Lilongwe, Malawi", count: demoRandomInteger(100, 800) },
+        { name: "Johannesburg, South Africa", count: demoRandomInteger(100, 800) },
+        { name: "Lusaka, Zambia", count: demoRandomInteger(70, 600) },
+        { name: "Kigali, Rwanda", count: demoRandomInteger(50, 500) },
+        { name: "Gaborone, Botswana", count: demoRandomInteger(40, 400) },
+      ],
+      mapCountries: [
+        { name: "Malawi", count: demoRandomInteger(400, 1800) },
+        { name: "South Africa", count: demoRandomInteger(350, 1600) },
+        { name: "Zambia", count: demoRandomInteger(200, 1000) },
+      ],
+    };
+  }
+
+  function demoAdvancedMetric(value, label, color) {
+    return '<article class="demo-metric"><span class="demo-metric-label">' + label +
+      '</span><strong class="demo-neon-' + color + '">' + value +
+      '</strong><span class="demo-metric-caption">mock presentation data</span></article>';
+  }
+
+  function renderDemoAdvancedDashboard() {
+    if (!demoAdvancedData) demoAdvancedData = createDemoAdvancedData();
+    const replay = '<div class="demo-replay-player"><div class="demo-replay-scene"><span class="demo-replay-cursor"></span><div class="demo-replay-window"><i></i><i></i><i></i><b></b><em></em></div><span class="demo-replay-badge">MOCK SESSION</span></div><div class="demo-replay-controls"><button class="demo-replay-toggle" id="demoReplayToggle" type="button" aria-pressed="false">▶ Play replay</button><span>00:18 / 02:46</span><div class="demo-replay-track"><i></i></div></div></div>';
+    const cohortRows = ["Week 0", "Week 1", "Week 2", "Week 3", "Week 4"].map((cohort, row) =>
+      '<tr><th>' + cohort + '</th>' + Array.from({ length: 5 - row }, (_, column) => {
+        const retention = Math.max(12, 100 - row * 9 - column * 13 - demoRandomInteger(0, 10));
+        return '<td><span style="--cohort-strength:' + (retention / 100).toFixed(2) + '">' + retention + "%</span></td>";
+      }).join("") + "</tr>"
+    ).join("");
+    const eventRows = [
+      ["page_view", demoAdvancedData.eventCounts[0], "+12.8%"],
+      ["cta_click", demoAdvancedData.eventCounts[1], "+8.4%"],
+      ["whatsapp_click", demoAdvancedData.eventCounts[2], "+16.2%"],
+      ["signup", demoAdvancedData.eventCounts[3], "+5.7%"],
+    ].map(([name, count, change], index) =>
+      "<tr><td><code>" + name + "</code></td><td data-demo-event-index=\"" + index + "\">" + Number(count).toLocaleString("en-US") + '</td><td class="demo-positive">' + change + "</td></tr>"
+    ).join("");
+    const serviceRows = ["Website", "API", "Database", "WhatsApp Integration"].map((service) =>
+      '<div class="demo-service-row"><span><i class="demo-status-dot"></i>' + service +
+      '</span><strong>Operational</strong></div>'
+    ).join("");
+    const uptimeBars = Array.from({ length: 30 }, () =>
+      '<i style="--uptime-height:' + demoRandomInteger(70, 100) + '%" title="Operational"></i>'
+    ).join("");
+    const cities = demoAdvancedData.mapCities.map((city) =>
+      "<li><span>" + escapeHtml(city.name) + "</span><strong>" + city.count.toLocaleString("en-US") + "</strong></li>"
+    ).join("");
+    const countries = demoAdvancedData.mapCountries.map((country, index) =>
+      '<li data-demo-country-index="' + index + '"><span>' + escapeHtml(country.name) + '</span><strong>' + country.count.toLocaleString("en-US") + "</strong></li>"
+    ).join("");
+    const locations = [
+      { left: "20%", top: "36%" }, { left: "47%", top: "31%" }, { left: "53%", top: "64%" },
+      { left: "72%", top: "42%" }, { left: "83%", top: "65%" }, { left: "38%", top: "55%" },
+      { left: "63%", top: "38%" },
+    ].map((point, index) =>
+      '<i class="demo-map-pulse demo-map-pulse-' + (index % 4) + '" style="left:' + point.left + ";top:" + point.top + '"></i>'
+    ).join("");
+    const incidentRows = [
+      ["API latency briefly elevated", "Today · 09:42", "Resolved"],
+      ["Scheduled database maintenance", "Yesterday · 22:10", "Resolved"],
+      ["CDN edge cache refreshed", "Dec 27 · 14:06", "Resolved"],
+    ].map(([event, time, status]) =>
+      "<tr><td>" + event + "</td><td>" + time + '</td><td class="demo-positive">' + status + "</td></tr>"
+    ).join("");
+    const endpoints = [
+      ["POST /api/checkout", demoRandomInteger(320, 480)],
+      ["GET /api/products", demoRandomInteger(240, 370)],
+      ["POST /api/auth/login", demoRandomInteger(180, 300)],
+    ].map(([endpoint, latency]) =>
+      "<tr><td><code>" + endpoint + "</code></td><td>" + latency + " ms</td></tr>"
+    ).join("");
+    const securityFeed = [
+      ["Bot traffic blocked", "18 automated requests denied", "2m ago"],
+      ["Suspicious login challenged", "Unrecognized device · demo alert", "9m ago"],
+      ["Threat signature matched", "Credential stuffing pattern · blocked", "21m ago"],
+    ].map(([title, detail, time]) =>
+      '<div class="demo-feed-item"><i></i><span><strong>' + title + "</strong><small>" + detail +
+      '</small></span><time>' + time + "</time></div>"
+    ).join("");
+
+    return '<section class="demo-advanced searchable" data-sections="overview" data-search="demo enterprise product analytics posthog uptime speed insights world map forecast security API" aria-label="Demo enterprise analytics">' +
+      '<div class="demo-section-heading"><div><span class="demo-eyebrow">BYTEZONE INTELLIGENCE · MOCK DATA</span><h2>Enterprise Analytics</h2><p>Interactive presentation dashboards · refreshed every 3 seconds</p></div><span class="demo-live-pill"><i></i> LIVE PREVIEW</span></div>' +
+      '<div class="demo-metric-grid">' +
+        demoAdvancedMetric('<span data-demo-counter="dau">' + demoAdvancedData.dau.toLocaleString("en-US") + "</span>", "DAU · Daily active", "cyan") +
+        demoAdvancedMetric('<span data-demo-counter="wau">' + demoAdvancedData.wau.toLocaleString("en-US") + "</span>", "WAU · Weekly active", "blue") +
+        demoAdvancedMetric('<span data-demo-counter="mau">' + demoAdvancedData.mau.toLocaleString("en-US") + "</span>", "MAU · Monthly active", "violet") +
+        demoAdvancedMetric('<span data-demo-counter="retention">' + demoAdvancedData.retention + "%</span>", "Retention", "green") +
+        demoAdvancedMetric('<span data-demo-counter="conversion">' + demoAdvancedData.conversion + "%</span>", "Conversion", "orange") +
+      "</div>" +
+      '<div class="demo-panel-grid">' +
+        '<article class="demo-panel demo-span-8"><header><div><span class="demo-eyebrow">POSTHOG PRODUCT ANALYTICS</span><h3>Active users</h3></div><span class="demo-chip">LAST 30 DAYS</span></header><div class="demo-chart-box"><canvas id="demoActiveUsersChart" aria-label="Mock active users for the last 30 days"></canvas></div></article>' +
+        '<article class="demo-panel demo-span-4"><header><div><span class="demo-eyebrow">RETENTION</span><h3>Cohort analysis</h3></div></header><div class="demo-table-wrap"><table class="demo-table demo-cohort-table"><thead><tr><th>Cohort</th><th>W0</th><th>W1</th><th>W2</th><th>W3</th><th>W4</th></tr></thead><tbody>' + cohortRows + "</tbody></table></div></article>" +
+        '<article class="demo-panel demo-span-5"><header><div><span class="demo-eyebrow">CONVERSION FUNNEL</span><h3>Visitor journey</h3></div></header><div class="demo-chart-box demo-chart-short"><canvas id="demoFunnelChart" aria-label="Mock visited to paid conversion funnel"></canvas></div><p class="demo-muted">Visited <b>›</b> Clicked CTA <b>›</b> WhatsApp <b>›</b> Paid</p></article>' +
+        '<article class="demo-panel demo-span-7"><header><div><span class="demo-eyebrow">EVENT STREAM</span><h3>Top events</h3></div><span class="demo-chip">24H</span></header><div class="demo-table-wrap"><table class="demo-table"><thead><tr><th>Event</th><th>Count</th><th>Trend</th></tr></thead><tbody>' + eventRows + "</tbody></table></div></article>" +
+        '<article class="demo-panel demo-span-6"><header><div><span class="demo-eyebrow">SESSION REPLAY</span><h3>Visitor session</h3></div><span class="demo-winner">ANONYMIZED</span></header>' + replay + "</article>" +
+        '<article class="demo-panel demo-span-6"><header><div><span class="demo-eyebrow">EXPERIMENTS</span><h3>Feature flags · A/B test</h3></div><span class="demo-winner">B WINS</span></header><div class="demo-experiment"><div><strong>Streamlined checkout</strong><small>Variant B · 2,418 participants</small></div><strong class="demo-neon-green">+18.6%</strong></div><div class="demo-flag-row"><span>New marketplace flow</span><b>ENABLED · 50%</b></div><div class="demo-flag-row"><span>Smart recommendations</span><b>ENABLED · 25%</b></div></article>' +
+        '<article class="demo-panel demo-span-4"><header><div><span class="demo-eyebrow">PLATFORM HEALTH</span><h3>Uptime &amp; speed</h3></div></header><div class="demo-metric-grid demo-health-grid">' +
+          demoAdvancedMetric('<span data-demo-counter="uptime">99.98</span>%', "Uptime", "green") +
+          demoAdvancedMetric('<span data-demo-counter="response">' + demoAdvancedData.avgResponse + "</span> ms", "Avg response", "cyan") +
+          demoAdvancedMetric('<span data-demo-counter="pagespeed">96</span>/100', "PageSpeed", "blue") +
+          demoAdvancedMetric('<span data-demo-counter="errorRate">0.02</span>%', "Error rate", "orange") +
+        '</div><div class="demo-service-list">' + serviceRows + '</div><h4 class="demo-subhead">30-day uptime</h4><div class="demo-uptime-bars" aria-label="30 days uptime">' + uptimeBars + '</div></article>' +
+        '<article class="demo-panel demo-span-8"><header><div><span class="demo-eyebrow">PERFORMANCE</span><h3>Response time · last 24h</h3></div><span class="demo-chip">P95 312 ms</span></header><div class="demo-chart-box demo-chart-short"><canvas id="demoResponseChart" aria-label="Mock response time over 24 hours"></canvas></div></article>' +
+        '<article class="demo-panel demo-span-4"><header><div><span class="demo-eyebrow">CORE WEB VITALS</span><h3>Experience scores</h3></div></header><div class="demo-gauges"><div class="demo-gauge" style="--gauge:88%"><strong>1.2s</strong><span>LCP</span></div><div class="demo-gauge demo-gauge-violet" style="--gauge:82%"><strong>118ms</strong><span>INP</span></div><div class="demo-gauge demo-gauge-green" style="--gauge:94%"><strong>0.04</strong><span>CLS</span></div></div></article>' +
+        '<article class="demo-panel demo-span-12"><header><div><span class="demo-eyebrow">INCIDENT HISTORY</span><h3>Resolved incidents</h3></div></header><div class="demo-table-wrap"><table class="demo-table"><thead><tr><th>Incident</th><th>Time</th><th>Status</th></tr></thead><tbody>' + incidentRows + "</tbody></table></div></article>" +
+        '<article class="demo-panel demo-span-7"><header><div><span class="demo-eyebrow">AI INSIGHTS</span><h3>Signals &amp; recommendations</h3></div><span class="demo-chip">AI GENERATED · MOCK</span></header><div class="demo-insight-grid"><div class="demo-insight"><span>REVENUE OUTLOOK</span><strong class="demo-neon-green">+12.4% growth</strong><small>Predicted next 30 days · 87% confidence</small></div><div class="demo-insight"><span>REVENUE RISK SCENARIO</span><strong class="demo-neon-orange">−3.2% downside</strong><small>Conservative forecast · 72% confidence</small></div><div class="demo-insight"><span>TOP SERVICE</span><strong>Equipment rentals</strong><small>Best-performing service · +21% demand</small></div><div class="demo-insight"><span>RECOMMENDED ACTION</span><strong>Promote networking bundles</strong><small>Estimated lift · 8.2% · 81% confidence</small></div><div class="demo-insight"><span>CHURN RISK</span><strong class="demo-neon-orange">Low · 6.8%</strong><small>At-risk accounts: ' + demoRandomInteger(18, 64) + '</small></div></div><div class="demo-alerts"><div><i class="demo-alert-amber"></i><span><strong>Traffic spike</strong><small>Visits up 34% in Lilongwe region</small></span></div><div><i class="demo-alert-violet"></i><span><strong>Conversion shift</strong><small>Checkout conversion down 2.1% · monitor</small></span></div><div><i class="demo-alert-cyan"></i><span><strong>Location anomaly</strong><small>Unusual traffic concentration · demo signal</small></span></div></div></article>' +
+        '<article class="demo-panel demo-span-5"><header><div><span class="demo-eyebrow">LIVE WORLD MAP</span><h3>Audience pulse</h3></div><span class="demo-live-pill"><i></i><span data-demo-counter="online">' + demoAdvancedData.online.toLocaleString("en-US") + "</span> online</span></header><div class=\"demo-world-map\"><svg viewBox=\"0 0 900 420\" role=\"img\" aria-label=\"Decorative mock world map\"><path d=\"M96 106 137 72 206 61 252 84 274 121 252 151 228 161 214 205 187 222 164 203 145 162 112 145ZM255 224 292 235 315 275 303 322 283 370 263 344 249 298 230 265ZM380 91 421 72 462 79 487 103 472 124 435 122 414 142 389 129ZM442 145 487 134 531 156 544 190 530 229 509 263 492 311 470 329 456 282 438 245 421 202ZM535 95 599 67 693 75 754 108 797 139 774 169 725 173 690 204 655 196 636 168 602 172 584 145 552 145ZM640 219 681 208 721 226 734 258 708 278 673 269 649 246Z\" fill=\"currentColor\" opacity=\".26\"/><path d=\"M96 106 137 72 206 61 252 84 274 121 252 151 228 161 214 205 187 222 164 203 145 162 112 145ZM255 224 292 235 315 275 303 322 283 370 263 344 249 298 230 265ZM380 91 421 72 462 79 487 103 472 124 435 122 414 142 389 129ZM442 145 487 134 531 156 544 190 530 229 509 263 492 311 470 329 456 282 438 245 421 202ZM535 95 599 67 693 75 754 108 797 139 774 169 725 173 690 204 655 196 636 168 602 172 584 145 552 145ZM640 219 681 208 721 226 734 258 708 278 673 269 649 246Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" opacity=\".35\"/></svg>" + locations + '</div><div class="demo-map-lists"><div><h4>Top countries</h4><ul class="demo-city-list demo-country-list">' + countries + '</ul></div><div><h4>Top cities</h4><ul class="demo-city-list">' + cities + "</ul></div></div></article>" +
+        '<article class="demo-panel demo-span-8"><header><div><span class="demo-eyebrow">PREDICTIVE ANALYTICS</span><h3>30-day forecast</h3></div><span class="demo-chip">CONFIDENCE BAND</span></header><div class="demo-chart-box demo-chart-tall"><canvas id="demoForecastChart" aria-label="Mock forecast for traffic revenue and leads with confidence range"></canvas></div><div class="demo-growth-card"><span>Growth prediction</span><strong class="demo-neon-cyan">+16.8%</strong><small>Projected quarter-over-quarter · 83% confidence</small></div></article>' +
+        '<article class="demo-panel demo-span-4"><header><div><span class="demo-eyebrow">ERRORS &amp; SECURITY</span><h3>API &amp; threat center</h3></div><span class="demo-chip">MOCK SIGNALS</span></header><div class="demo-security-counters"><div><strong>18</strong><span>Blocked bots</span></div><div><strong>3</strong><span>Suspicious logins</span></div><div><strong>7</strong><span>Threat signals</span></div></div><div class="demo-chart-box demo-chart-short"><canvas id="demoErrorChart" aria-label="Mock error rate over 24 hours"></canvas></div><h4 class="demo-subhead">API latency by region</h4><div class="demo-region-bars"><span>Southern Africa <i style="--region-width:72%"></i><b>184ms</b></span><span>Europe <i style="--region-width:48%"></i><b>126ms</b></span><span>North America <i style="--region-width:86%"></i><b>242ms</b></span></div><h4 class="demo-subhead">Slowest endpoints</h4><div class="demo-table-wrap"><table class="demo-table"><thead><tr><th>Endpoint</th><th>Latency</th></tr></thead><tbody>' + endpoints + '</tbody></table></div><div class="demo-security-feed">' + securityFeed + "</div></article>" +
+      "</div></section>";
+  }
+
+  function advanceDemoAdvancedMetrics() {
+    if (mode !== "demo" || !demoAdvancedData) return;
+    const data = demoAdvancedData;
+    data.dau = Math.max(1000, data.dau + demoRandomInteger(-900, 1100));
+    data.wau = Math.max(1000, data.wau + demoRandomInteger(-1600, 1900));
+    data.mau = Math.max(1000, data.mau + demoRandomInteger(-3500, 4200));
+    data.retention = Math.max(20, Math.min(75, data.retention + Number((Math.random() - 0.5).toFixed(2))));
+    data.conversion = Math.max(1, Math.min(9, data.conversion + Number((Math.random() - 0.5).toFixed(2))));
+    data.online = Math.max(100, data.online + demoRandomInteger(-180, 220));
+    data.avgResponse = Math.max(90, data.avgResponse + demoRandomInteger(-12, 15));
+    data.activeUsers.push(demoRandomInteger(1200, 7500));
+    data.activeUsers.shift();
+    data.responseTime.push(demoRandomInteger(100, 320));
+    data.responseTime.shift();
+    data.errors.push(Number((Math.random() * .04 + .01).toFixed(3)));
+    data.errors.shift();
+    data.forecastTraffic.push(demoRandomInteger(4000, 11000));
+    data.forecastTraffic.shift();
+    data.forecastRevenue.push(demoRandomInteger(1600000, 9200000));
+    data.forecastRevenue.shift();
+    data.forecastLeads.push(demoRandomInteger(60, 240));
+    data.forecastLeads.shift();
+    data.eventCounts = [
+      demoRandomInteger(18000, 42000),
+      demoRandomInteger(4200, 9800),
+      demoRandomInteger(1100, 3700),
+      demoRandomInteger(300, 1200),
+    ];
+    data.funnel = [100, demoRandomInteger(35, 55), 0, 0];
+    data.funnel[2] = demoRandomInteger(12, Math.min(27, data.funnel[1] - 1));
+    data.funnel[3] = demoRandomInteger(4, Math.min(12, data.funnel[2] - 1));
+    data.mapCities.forEach((city) => {
+      city.count = Math.max(10, city.count + demoRandomInteger(-40, 55));
+    });
+    data.mapCountries.forEach((country) => {
+      country.count = Math.max(20, country.count + demoRandomInteger(-75, 90));
+    });
+    const counters = {
+      dau: data.dau.toLocaleString("en-US"),
+      wau: data.wau.toLocaleString("en-US"),
+      mau: data.mau.toLocaleString("en-US"),
+      retention: Math.round(data.retention) + "%",
+      conversion: data.conversion.toFixed(2) + "%",
+      online: data.online.toLocaleString("en-US"),
+      response: data.avgResponse,
+    };
+    Object.entries(counters).forEach(([key, value]) => {
+      document.querySelectorAll('[data-demo-counter="' + key + '"]').forEach((element) => {
+        element.textContent = value;
+        element.classList.remove("demo-counter-tick");
+        void element.offsetWidth;
+        element.classList.add("demo-counter-tick");
+      });
+    });
+    document.querySelectorAll(".demo-city-list li").forEach((element, index) => {
+      const city = data.mapCities[index];
+      if (city) element.querySelector("strong").textContent = city.count.toLocaleString("en-US");
+    });
+    document.querySelectorAll(".demo-country-list li").forEach((element, index) => {
+      const country = data.mapCountries[index];
+      if (country) element.querySelector("strong").textContent = country.count.toLocaleString("en-US");
+    });
+    document.querySelectorAll("[data-demo-event-index]").forEach((element) => {
+      const count = data.eventCounts[Number(element.dataset.demoEventIndex)];
+      if (count !== undefined) element.textContent = count.toLocaleString("en-US");
+    });
+    const chartUpdates = [
+      ["demoActiveUsers", data.activeUsers],
+      ["demoResponse", data.responseTime],
+      ["demoErrors", data.errors],
+    ];
+    chartUpdates.forEach(([key, values]) => {
+      if (charts[key]) {
+        charts[key].data.datasets[0].data = values;
+        charts[key].update("active");
+      }
+    });
+    if (charts.demoFunnel) {
+      charts.demoFunnel.data.datasets[0].data = data.funnel;
+      charts.demoFunnel.update("active");
+    }
+    if (charts.demoForecast) {
+      const traffic = data.forecastTraffic;
+      charts.demoForecast.data.datasets[0].data = traffic.map((value) => Math.round(value * .84));
+      charts.demoForecast.data.datasets[1].data = traffic.map((value) => Math.round(value * 1.16));
+      charts.demoForecast.data.datasets[2].data = traffic;
+      charts.demoForecast.data.datasets[3].data = data.forecastRevenue;
+      charts.demoForecast.data.datasets[4].data = data.forecastLeads;
+      charts.demoForecast.update("active");
+    }
+    document.querySelectorAll(".demo-uptime-bars i").forEach((bar) => {
+      bar.style.setProperty("--uptime-height", demoRandomInteger(70, 100) + "%");
+    });
+  }
+
   function updateModeControls() {
     const modeToggle = document.getElementById("analyticsModeToggle");
     modeToggle.setAttribute("aria-label", mode === "demo" ? "Switch to real analytics" : "Switch to demo analytics");
@@ -150,10 +393,12 @@
     window.clearTimeout(demoLiveTimer);
     window.clearInterval(demoMoneyTimer);
     window.clearTimeout(demoMidnightTimer);
+    window.clearInterval(demoAdvancedTimer);
     demoRefreshTimer = null;
     demoLiveTimer = null;
     demoMoneyTimer = null;
     demoMidnightTimer = null;
+    demoAdvancedTimer = null;
   }
 
   function refreshDemoReport() {
@@ -237,6 +482,8 @@
     stopDemoTimers();
     demoRefreshTimer = window.setInterval(refreshDemoReport, 5 * 60 * 1000);
     demoMoneyTimer = window.setInterval(advanceDemoMoney, 5000);
+    demoAdvancedData = demoAdvancedData || createDemoAdvancedData();
+    demoAdvancedTimer = window.setInterval(advanceDemoAdvancedMetrics, 3000);
     scheduleDemoMidnightReset();
     scheduleDemoLiveMetrics();
   }
@@ -436,6 +683,19 @@
           '<div class="target-stat"><span>Monthly rental payment target</span><strong>' + money(settings.targets.monthlyRentalPaymentsMwk) + '</strong></div>' +
               '<div class="target-stat"><span>Monthly customer registration target</span><strong>' + settings.targets.monthlyCustomerRegistrations.toLocaleString("en-US") + '</strong></div>' +
         '</div><p class="planning-note">Targets are local planning assumptions, not recorded performance.</p></article>';
+
+    if (mode === "demo") {
+      document.getElementById("dashboardGrid").insertAdjacentHTML("beforeend", renderDemoAdvancedDashboard());
+      document.getElementById("demoReplayToggle").addEventListener("click", (event) => {
+        const button = event.currentTarget;
+        const playing = button.getAttribute("aria-pressed") !== "true";
+        button.setAttribute("aria-pressed", String(playing));
+        button.textContent = playing ? "❚❚ Pause replay" : "▶ Play replay";
+        button.closest(".demo-replay-player").classList.toggle("demo-replay-playing", playing);
+      });
+    } else {
+      demoAdvancedData = null;
+    }
 
     renderCharts();
     renderSettings();
@@ -640,6 +900,89 @@
           },
         },
       });
+    }
+    if (mode === "demo" && demoAdvancedData) {
+      const chartLabels = (length, suffix) =>
+        Array.from({ length }, (_, index) => suffix === "h" ? String(index).padStart(2, "0") + ":00" : "D" + (index + 1));
+      const chartGrid = dashboard.classList.contains("analytics-dark")
+        ? "rgba(191,210,238,.10)"
+        : "rgba(89,112,148,.14)";
+      const chartOptions = {
+        maintainAspectRatio: false,
+        animation: { duration: 700 },
+        plugins: { legend: { labels: { usePointStyle: true, boxWidth: 7, padding: 14, color: "#c6d8ee" } } },
+        scales: {
+          x: { grid: { color: chartGrid }, ticks: { maxTicksLimit: 8, color: "#a9bdd5" } },
+          y: { beginAtZero: true, grid: { color: chartGrid }, ticks: { precision: 0, color: "#a9bdd5" } },
+        },
+      };
+      const createDemoLine = (canvasId, key, label, color, values, labels) => {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        charts[key] = new Chart(canvas, {
+          type: "line",
+          data: { labels, datasets: [{
+            label, data: values, borderColor: color,
+            backgroundColor: color + "22", fill: true, tension: .36,
+            pointRadius: 0, pointHoverRadius: 4, borderWidth: 2,
+          }] },
+          options: chartOptions,
+        });
+      };
+      createDemoLine("demoActiveUsersChart", "demoActiveUsers", "Active users", "#22d3ee", demoAdvancedData.activeUsers, chartLabels(30));
+      createDemoLine("demoResponseChart", "demoResponse", "Response time · ms", "#60a5fa", demoAdvancedData.responseTime, chartLabels(24, "h"));
+      createDemoLine("demoErrorChart", "demoErrors", "Error rate · %", "#fb923c", demoAdvancedData.errors, chartLabels(24, "h"));
+      if (charts.demoErrors) {
+        charts.demoErrors.options.scales.y.ticks = {
+          color: "#a9bdd5",
+          callback: (value) => Number(value).toFixed(2) + "%",
+        };
+      }
+      const funnelCanvas = document.getElementById("demoFunnelChart");
+      if (funnelCanvas) {
+        charts.demoFunnel = new Chart(funnelCanvas, {
+          type: "bar",
+          data: {
+            labels: ["Visited", "Clicked CTA", "WhatsApp", "Paid"],
+            datasets: [{ data: demoAdvancedData.funnel, backgroundColor: ["#22d3ee", "#3b82f6", "#8b5cf6", "#22c55e"], borderRadius: 6, barThickness: 18 }],
+          },
+          options: {
+            ...chartOptions,
+            indexAxis: "y",
+            plugins: { ...chartOptions.plugins, legend: { display: false }, tooltip: { callbacks: { label: (context) => context.parsed.x + "% of visitors" } } },
+            scales: { x: { min: 0, max: 100, grid: { color: chartGrid }, ticks: { callback: (value) => value + "%" } }, y: { grid: { display: false } } },
+          },
+        });
+      }
+      const forecastCanvas = document.getElementById("demoForecastChart");
+      if (forecastCanvas) {
+        const lowerBand = demoAdvancedData.forecastTraffic.map((value) => Math.round(value * .84));
+        const upperBand = demoAdvancedData.forecastTraffic.map((value) => Math.round(value * 1.16));
+        charts.demoForecast = new Chart(forecastCanvas, {
+          type: "line",
+          data: {
+            labels: chartLabels(30),
+            datasets: [
+              { label: "Traffic confidence low", data: lowerBand, borderColor: "transparent", pointRadius: 0, fill: false, yAxisID: "y" },
+              { label: "Traffic confidence range", data: upperBand, borderColor: "transparent", backgroundColor: "rgba(34,211,238,.12)", pointRadius: 0, fill: "-1", yAxisID: "y" },
+              { label: "Traffic", data: demoAdvancedData.forecastTraffic, borderColor: "#22d3ee", pointRadius: 0, tension: .32, yAxisID: "y" },
+              { label: "Revenue · MWK", data: demoAdvancedData.forecastRevenue, borderColor: "#a78bfa", pointRadius: 0, tension: .32, yAxisID: "revenue" },
+              { label: "Leads", data: demoAdvancedData.forecastLeads, borderColor: "#4ade80", pointRadius: 0, tension: .32, yAxisID: "leads" },
+            ],
+          },
+          options: {
+            ...chartOptions,
+            interaction: { intersect: false, mode: "index" },
+            plugins: { ...chartOptions.plugins, legend: { ...chartOptions.plugins.legend, labels: { ...chartOptions.plugins.legend.labels, filter: (item) => !item.text.includes("confidence low") && !item.text.includes("confidence range") } } },
+            scales: {
+              x: { grid: { color: chartGrid }, ticks: { maxTicksLimit: 8 } },
+              y: { position: "left", beginAtZero: true, grid: { color: chartGrid }, ticks: { maxTicksLimit: 5 } },
+              revenue: { position: "right", beginAtZero: true, grid: { display: false }, ticks: { maxTicksLimit: 5, callback: (value) => "MWK " + (Number(value) / 1000000).toFixed(0) + "m" } },
+              leads: { display: false, beginAtZero: true },
+            },
+          },
+        });
+      }
     }
   }
 

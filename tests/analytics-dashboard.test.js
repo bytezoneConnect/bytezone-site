@@ -190,6 +190,31 @@ test("analytics dashboard keeps authenticated reporting and provides a separate 
   assert.match(dashboardHtml, /<p class="demo-analytics-footer" id="demoAnalyticsFooter" hidden>demo analytics<\/p>/);
 });
 
+test("advanced product and operations panels are isolated to the mock-data mode", () => {
+  const dashboardScript = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.js"), "utf8");
+  const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.html"), "utf8");
+  const demoBuilder = dashboardScript.slice(
+    dashboardScript.indexOf("function renderDemoAdvancedDashboard()"),
+    dashboardScript.indexOf("function advanceDemoAdvancedMetrics()")
+  );
+
+  assert.match(dashboardScript, /if \(mode === "demo"\) \{\s*document\.getElementById\("dashboardGrid"\)\.insertAdjacentHTML\("beforeend", renderDemoAdvancedDashboard\(\)\)/);
+  assert.match(dashboardScript, /setInterval\(advanceDemoAdvancedMetrics, 3000\)/);
+  assert.doesNotMatch(demoBuilder, /fetch\(|request\(/);
+  for (const feature of [
+    "POSTHOG PRODUCT ANALYTICS", "DAU", "WAU", "MAU", "Cohort analysis",
+    "CONVERSION FUNNEL", "Top events", "SESSION REPLAY", "B WINS",
+    "PLATFORM HEALTH", "99.98", "184", "Operational", "30-day uptime",
+    "CORE WEB VITALS", "Resolved incidents", "AI INSIGHTS", "REVENUE RISK SCENARIO",
+    "LIVE WORLD MAP", "Top countries", "Top cities", "30-day forecast",
+    "CHURN RISK", "Blocked bots", "Suspicious logins", "Slowest endpoints",
+  ]) {
+    assert.ok(demoBuilder.includes(feature), "Missing demo analytics feature: " + feature);
+  }
+  assert.match(dashboardHtml, /\.demo-advanced\s*\{[^}]*background:/);
+  assert.match(dashboardHtml, /\.demo-panel-grid\s*\{[^}]*grid-template-columns/);
+});
+
 test("device planning mix totals 100 percent and is distinct from observed devices", () => {
   const devices = devicePlanningTargets();
   assert.equal(devices.reduce((sum, item) => sum + item.share, 0), 100);
