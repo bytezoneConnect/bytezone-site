@@ -1307,7 +1307,7 @@
     });
     document.getElementById("pageTitle").textContent = sectionHeadings[section][0];
     document.getElementById("pageSubtitle").textContent = mode === "demo" && section === "overview"
-      ? "Presentation values refresh automatically; switch to Real for authenticated reports."
+      ? "Presentation values refresh automatically; check ByteZoneConnect authenticated reports."
       : sectionHeadings[section][1];
     document.getElementById("dashboardGrid").hidden = section === "settings";
     document.getElementById("settingsGrid").hidden = section !== "settings";
