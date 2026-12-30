@@ -184,7 +184,8 @@ test("analytics dashboard keeps authenticated reporting and provides a separate 
   assert.match(dashboardHtml, /\.analytics-card-tone-3\s*\{[^}]*#9a3412/);
   assert.match(dashboardHtml, /\.analytics-dark \.stat-tile strong/);
   assert.match(dashboardHtml, /\.analytics-dark \.progress-label/);
-  assert.match(dashboardHtml, /id="demoPreviewButton"/);
+  assert.doesNotMatch(dashboardHtml, /demoPreviewButton|View Demo Analytics/);
+  assert.doesNotMatch(dashboardScript, /demoPreviewButton/);
   assert.match(dashboardHtml, /id="analyticsModeToggle"[^>]*>BZC<\/button>/);
   assert.doesNotMatch(dashboardHtml, /data-analytics-mode="(?:real|demo)"/);
   assert.match(dashboardHtml, /<p class="demo-analytics-footer" id="demoAnalyticsFooter" hidden>demo analytics<\/p>/);
@@ -195,7 +196,11 @@ test("advanced product and operations panels are isolated to the mock-data mode"
   const dashboardHtml = fs.readFileSync(path.join(__dirname, "../public/admin-analytics.html"), "utf8");
   const demoBuilder = dashboardScript.slice(
     dashboardScript.indexOf("function renderDemoAdvancedDashboard()"),
-    dashboardScript.indexOf("function advanceDemoAdvancedMetrics()")
+    dashboardScript.indexOf("function getDemoMapLocations()")
+  );
+  const mapRenderer = dashboardScript.slice(
+    dashboardScript.indexOf("function renderDemoWorldMap()"),
+    dashboardScript.indexOf("function updateDemoWorldMapMarkers()")
   );
 
   assert.match(dashboardScript, /if \(mode === "demo"\) \{\s*document\.getElementById\("dashboardGrid"\)\.insertAdjacentHTML\("beforeend", renderDemoAdvancedDashboard\(\)\)/);
@@ -213,6 +218,23 @@ test("advanced product and operations panels are isolated to the mock-data mode"
   }
   assert.match(dashboardHtml, /\.demo-advanced\s*\{[^}]*background:/);
   assert.match(dashboardHtml, /\.demo-panel-grid\s*\{[^}]*grid-template-columns/);
+  assert.match(dashboardHtml, /src="https:\/\/cdn\.jsdelivr\.net\/npm\/d3@7\/dist\/d3\.min\.js"/);
+  assert.match(dashboardHtml, /src="https:\/\/cdn\.jsdelivr\.net\/npm\/topojson-client@3\/dist\/topojson-client\.min\.js"/);
+  assert.match(demoBuilder, /id=\\"demoWorldMap\\"/);
+  assert.match(demoBuilder, /demo-top-city-list/);
+  assert.match(dashboardScript, /querySelectorAll\("\.demo-top-city-list li"\)/);
+  assert.match(mapRenderer, /https:\/\/cdn\.jsdelivr\.net\/npm\/world-atlas@2\/countries-110m\.json/);
+  assert.match(mapRenderer, /geoNaturalEarth1\(\)/);
+  assert.match(dashboardScript, /\[33\.77, -13\.96\]/);
+  assert.match(dashboardScript, /\[28\.04, -26\.20\]/);
+  assert.match(dashboardScript, /\[28\.32, -15\.42\]/);
+  assert.match(dashboardScript, /\[30\.06, -1\.94\]/);
+  assert.match(dashboardScript, /\[25\.92, -24\.65\]/);
+  assert.match(dashboardScript, /name: "London", coordinates: \[-0\.1276, 51\.5072\]/);
+  assert.match(dashboardScript, /name: "New York", coordinates: \[-74\.006, 40\.7128\]/);
+  assert.match(dashboardScript, /name: "Dubai", coordinates: \[55\.2708, 25\.2048\]/);
+  assert.match(mapRenderer, /Map data could not be loaded/);
+  assert.doesNotMatch(demoBuilder, /<path d="M96 106/);
 });
 
 test("device planning mix totals 100 percent and is distinct from observed devices", () => {

@@ -10,6 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -47,8 +49,6 @@
     .login-error { min-height: 21px; margin: 9px 0 12px; color: var(--red); font-size: 13px; }
     .unlock-button { width: 100%; min-height: 46px; border: 0; border-radius: 5px; background: var(--navy); color: white; font-weight: 600; transition: background .2s,transform .2s; }
     .unlock-button:hover { background: #1b376a; transform: translateY(-1px); }
-    .demo-preview-button { width: 100%; min-height: 42px; margin-top: 12px; border: 1px solid #315a9a; border-radius: 6px; background: #f0f5ff; color: #173f92; font-size: 13px; font-weight: 700; }
-    .demo-preview-button:hover { background: #e2ecff; }
     .login-note { margin: 25px 0 0; padding-top: 16px; border-top: 1px solid var(--line); color: #797775; font-size: 12px; text-align: center; }
     .return-link { display: block; margin-top: 14px; color: #315a9a; font-size: 12px; text-align: center; text-decoration: none; }
     .return-link:hover { text-decoration: underline; }
@@ -374,13 +374,25 @@
     .demo-alert-amber,.demo-alert-violet,.demo-alert-cyan { width: 7px; height: 7px; margin-top: 3px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 8px currentColor; }
     .demo-alert-violet { background: #a78bfa; }
     .demo-alert-cyan { background: #22d3ee; }
-    .demo-world-map { position: relative; height: 176px; overflow: hidden; border: 1px solid rgba(122,164,220,.12); border-radius: 9px; background: radial-gradient(ellipse at center,rgba(20,83,125,.22),transparent 68%),#091629; color: #4b8cbd; }
-    .demo-world-map svg { width: 100%; height: 100%; }
-    .demo-map-pulse { position: absolute; width: 7px; height: 7px; border: 1px solid #e0fdff; border-radius: 50%; background: #22d3ee; box-shadow: 0 0 12px 3px rgba(34,211,238,.7); animation: demo-map-pulse 1.8s ease-out infinite; }
-    .demo-map-pulse-1 { background: #a78bfa; box-shadow: 0 0 12px 3px rgba(167,139,250,.65); animation-delay: .35s; }
-    .demo-map-pulse-2 { animation-delay: .7s; }
-    .demo-map-pulse-3 { animation-delay: 1s; }
-    @keyframes demo-map-pulse { 50% { box-shadow: 0 0 0 8px rgba(34,211,238,0); } }
+    .demo-map-wrap { position: relative; }
+    .demo-world-map { position: relative; height: 220px; overflow: hidden; border: 1px solid rgba(122,164,220,.18); border-radius: 9px; background: radial-gradient(ellipse at center,rgba(20,83,125,.22),transparent 68%),#091629; }
+    .demo-world-map svg { width: 100%; height: 100%; display: block; }
+    .demo-world-map .country { fill: rgba(28,54,82,.64); stroke: rgba(56,189,248,.46); stroke-width: .55px; vector-effect: non-scaling-stroke; }
+    .demo-world-map .country:hover { fill: rgba(34,211,238,.16); }
+    .demo-map-marker { cursor: pointer; outline: none; }
+    .demo-map-marker .map-dot { fill: #67e8f9; stroke: #e0fdff; stroke-width: 1.2px; filter: drop-shadow(0 0 5px rgba(34,211,238,.95)); }
+    .demo-map-marker:nth-child(even) .map-dot { fill: #a78bfa; stroke: #ede9fe; filter: drop-shadow(0 0 5px rgba(167,139,250,.9)); }
+    .demo-map-marker .map-pulse { fill: none; stroke: rgba(103,232,249,.8); stroke-width: 1.2px; transform-box: fill-box; transform-origin: center; animation: demo-map-pulse 2s ease-out infinite; }
+    .demo-map-marker:nth-child(even) .map-pulse { stroke: rgba(196,181,253,.8); }
+    .demo-map-marker:nth-child(2) .map-pulse { animation-delay: .3s; }
+    .demo-map-marker:nth-child(3) .map-pulse { animation-delay: .6s; }
+    .demo-map-marker:nth-child(4) .map-pulse { animation-delay: .9s; }
+    .demo-map-marker:nth-child(5) .map-pulse { animation-delay: 1.2s; }
+    .demo-map-marker:focus .map-dot,.demo-map-marker:hover .map-dot { r: 5px; }
+    @keyframes demo-map-pulse { 0% { opacity: .85; transform: scale(.5); } 100% { opacity: 0; transform: scale(3.8); } }
+    .demo-map-tooltip { position: absolute; z-index: 3; max-width: 190px; padding: 7px 9px; border: 1px solid rgba(103,232,249,.45); border-radius: 7px; background: rgba(5,16,31,.96); color: #e6fbff; box-shadow: 0 5px 20px rgba(0,0,0,.35),0 0 14px rgba(34,211,238,.15); font-size: 9px; pointer-events: none; white-space: nowrap; transform: translate(-50%,-115%); }
+    .demo-map-tooltip[hidden] { display: none; }
+    .demo-map-loading { display: grid; height: 100%; place-items: center; color: #a9bdd5; font-size: 10px; }
     .demo-map-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .demo-map-lists h4 { margin: 8px 0 0; color: #86a5c8; font-size: 8px; letter-spacing: .06em; text-transform: uppercase; }
     .demo-city-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin: 8px 0 0; padding: 0; list-style: none; }
@@ -558,7 +570,6 @@
       <p class="login-error" id="loginError" role="alert" aria-live="polite"></p>
       <button class="unlock-button" id="loginButton" type="submit">Sign in</button>
       <p class="login-note">Sign in with your ByteZone administrator account.</p>
-      <button class="demo-preview-button" id="demoPreviewButton" type="button">View Demo Analytics</button>
       <a class="return-link" href="/">Back to ByteZoneConnect</a>
     </form>
   </section>

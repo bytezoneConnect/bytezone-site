@@ -40,6 +40,9 @@
   let demoMidnightTimer = null;
   let demoAdvancedTimer = null;
   let demoAdvancedData = null;
+  let demoWorldTopologyPromise = null;
+  let demoMapResizeObserver = null;
+  let demoMapTooltipLocation = null;
   let demoMoneyAmount = 3312764;
   let demoMoneyDate = "";
   let demoMoneyIncrementIndex = 0;
@@ -174,6 +177,11 @@
         { name: "Kigali, Rwanda", count: demoRandomInteger(50, 500) },
         { name: "Gaborone, Botswana", count: demoRandomInteger(40, 400) },
       ],
+      mapLocations: [
+        { name: "London", coordinates: [-0.1276, 51.5072], count: demoRandomInteger(30, 300) },
+        { name: "New York", coordinates: [-74.006, 40.7128], count: demoRandomInteger(30, 300) },
+        { name: "Dubai", coordinates: [55.2708, 25.2048], count: demoRandomInteger(30, 300) },
+      ],
       mapCountries: [
         { name: "Malawi", count: demoRandomInteger(400, 1800) },
         { name: "South Africa", count: demoRandomInteger(350, 1600) },
@@ -217,13 +225,6 @@
     ).join("");
     const countries = demoAdvancedData.mapCountries.map((country, index) =>
       '<li data-demo-country-index="' + index + '"><span>' + escapeHtml(country.name) + '</span><strong>' + country.count.toLocaleString("en-US") + "</strong></li>"
-    ).join("");
-    const locations = [
-      { left: "20%", top: "36%" }, { left: "47%", top: "31%" }, { left: "53%", top: "64%" },
-      { left: "72%", top: "42%" }, { left: "83%", top: "65%" }, { left: "38%", top: "55%" },
-      { left: "63%", top: "38%" },
-    ].map((point, index) =>
-      '<i class="demo-map-pulse demo-map-pulse-' + (index % 4) + '" style="left:' + point.left + ";top:" + point.top + '"></i>'
     ).join("");
     const incidentRows = [
       ["API latency briefly elevated", "Today · 09:42", "Resolved"],
@@ -274,10 +275,142 @@
         '<article class="demo-panel demo-span-4"><header><div><span class="demo-eyebrow">CORE WEB VITALS</span><h3>Experience scores</h3></div></header><div class="demo-gauges"><div class="demo-gauge" style="--gauge:88%"><strong>1.2s</strong><span>LCP</span></div><div class="demo-gauge demo-gauge-violet" style="--gauge:82%"><strong>118ms</strong><span>INP</span></div><div class="demo-gauge demo-gauge-green" style="--gauge:94%"><strong>0.04</strong><span>CLS</span></div></div></article>' +
         '<article class="demo-panel demo-span-12"><header><div><span class="demo-eyebrow">INCIDENT HISTORY</span><h3>Resolved incidents</h3></div></header><div class="demo-table-wrap"><table class="demo-table"><thead><tr><th>Incident</th><th>Time</th><th>Status</th></tr></thead><tbody>' + incidentRows + "</tbody></table></div></article>" +
         '<article class="demo-panel demo-span-7"><header><div><span class="demo-eyebrow">AI INSIGHTS</span><h3>Signals &amp; recommendations</h3></div><span class="demo-chip">AI GENERATED · MOCK</span></header><div class="demo-insight-grid"><div class="demo-insight"><span>REVENUE OUTLOOK</span><strong class="demo-neon-green">+12.4% growth</strong><small>Predicted next 30 days · 87% confidence</small></div><div class="demo-insight"><span>REVENUE RISK SCENARIO</span><strong class="demo-neon-orange">−3.2% downside</strong><small>Conservative forecast · 72% confidence</small></div><div class="demo-insight"><span>TOP SERVICE</span><strong>Equipment rentals</strong><small>Best-performing service · +21% demand</small></div><div class="demo-insight"><span>RECOMMENDED ACTION</span><strong>Promote networking bundles</strong><small>Estimated lift · 8.2% · 81% confidence</small></div><div class="demo-insight"><span>CHURN RISK</span><strong class="demo-neon-orange">Low · 6.8%</strong><small>At-risk accounts: ' + demoRandomInteger(18, 64) + '</small></div></div><div class="demo-alerts"><div><i class="demo-alert-amber"></i><span><strong>Traffic spike</strong><small>Visits up 34% in Lilongwe region</small></span></div><div><i class="demo-alert-violet"></i><span><strong>Conversion shift</strong><small>Checkout conversion down 2.1% · monitor</small></span></div><div><i class="demo-alert-cyan"></i><span><strong>Location anomaly</strong><small>Unusual traffic concentration · demo signal</small></span></div></div></article>' +
-        '<article class="demo-panel demo-span-5"><header><div><span class="demo-eyebrow">LIVE WORLD MAP</span><h3>Audience pulse</h3></div><span class="demo-live-pill"><i></i><span data-demo-counter="online">' + demoAdvancedData.online.toLocaleString("en-US") + "</span> online</span></header><div class=\"demo-world-map\"><svg viewBox=\"0 0 900 420\" role=\"img\" aria-label=\"Decorative mock world map\"><path d=\"M96 106 137 72 206 61 252 84 274 121 252 151 228 161 214 205 187 222 164 203 145 162 112 145ZM255 224 292 235 315 275 303 322 283 370 263 344 249 298 230 265ZM380 91 421 72 462 79 487 103 472 124 435 122 414 142 389 129ZM442 145 487 134 531 156 544 190 530 229 509 263 492 311 470 329 456 282 438 245 421 202ZM535 95 599 67 693 75 754 108 797 139 774 169 725 173 690 204 655 196 636 168 602 172 584 145 552 145ZM640 219 681 208 721 226 734 258 708 278 673 269 649 246Z\" fill=\"currentColor\" opacity=\".26\"/><path d=\"M96 106 137 72 206 61 252 84 274 121 252 151 228 161 214 205 187 222 164 203 145 162 112 145ZM255 224 292 235 315 275 303 322 283 370 263 344 249 298 230 265ZM380 91 421 72 462 79 487 103 472 124 435 122 414 142 389 129ZM442 145 487 134 531 156 544 190 530 229 509 263 492 311 470 329 456 282 438 245 421 202ZM535 95 599 67 693 75 754 108 797 139 774 169 725 173 690 204 655 196 636 168 602 172 584 145 552 145ZM640 219 681 208 721 226 734 258 708 278 673 269 649 246Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" opacity=\".35\"/></svg>" + locations + '</div><div class="demo-map-lists"><div><h4>Top countries</h4><ul class="demo-city-list demo-country-list">' + countries + '</ul></div><div><h4>Top cities</h4><ul class="demo-city-list">' + cities + "</ul></div></div></article>" +
+        '<article class="demo-panel demo-span-5"><header><div><span class="demo-eyebrow">LIVE WORLD MAP</span><h3>Audience pulse</h3></div><span class="demo-live-pill"><i></i><span data-demo-counter="online">' + demoAdvancedData.online.toLocaleString("en-US") + "</span> online</span></header><div class=\"demo-map-wrap\"><div class=\"demo-world-map\" id=\"demoWorldMap\"><div class=\"demo-map-loading\" role=\"status\">Loading world map…</div></div><div class=\"demo-map-tooltip\" id=\"demoMapTooltip\" role=\"tooltip\" hidden></div></div><div class=\"demo-map-lists\"><div><h4>Top countries</h4><ul class=\"demo-city-list demo-country-list\">" + countries + '</ul></div><div><h4>Top cities</h4><ul class=\"demo-city-list demo-top-city-list\">' + cities + "</ul></div></div></article>" +
         '<article class="demo-panel demo-span-8"><header><div><span class="demo-eyebrow">PREDICTIVE ANALYTICS</span><h3>30-day forecast</h3></div><span class="demo-chip">CONFIDENCE BAND</span></header><div class="demo-chart-box demo-chart-tall"><canvas id="demoForecastChart" aria-label="Mock forecast for traffic revenue and leads with confidence range"></canvas></div><div class="demo-growth-card"><span>Growth prediction</span><strong class="demo-neon-cyan">+16.8%</strong><small>Projected quarter-over-quarter · 83% confidence</small></div></article>' +
         '<article class="demo-panel demo-span-4"><header><div><span class="demo-eyebrow">ERRORS &amp; SECURITY</span><h3>API &amp; threat center</h3></div><span class="demo-chip">MOCK SIGNALS</span></header><div class="demo-security-counters"><div><strong>18</strong><span>Blocked bots</span></div><div><strong>3</strong><span>Suspicious logins</span></div><div><strong>7</strong><span>Threat signals</span></div></div><div class="demo-chart-box demo-chart-short"><canvas id="demoErrorChart" aria-label="Mock error rate over 24 hours"></canvas></div><h4 class="demo-subhead">API latency by region</h4><div class="demo-region-bars"><span>Southern Africa <i style="--region-width:72%"></i><b>184ms</b></span><span>Europe <i style="--region-width:48%"></i><b>126ms</b></span><span>North America <i style="--region-width:86%"></i><b>242ms</b></span></div><h4 class="demo-subhead">Slowest endpoints</h4><div class="demo-table-wrap"><table class="demo-table"><thead><tr><th>Endpoint</th><th>Latency</th></tr></thead><tbody>' + endpoints + '</tbody></table></div><div class="demo-security-feed">' + securityFeed + "</div></article>" +
       "</div></section>";
+  }
+
+  function getDemoMapLocations() {
+    const data = demoAdvancedData;
+    const coordinates = [
+      ["Lilongwe, Malawi", [33.77, -13.96]],
+      ["Johannesburg, South Africa", [28.04, -26.20]],
+      ["Lusaka, Zambia", [28.32, -15.42]],
+      ["Kigali, Rwanda", [30.06, -1.94]],
+      ["Gaborone, Botswana", [25.92, -24.65]],
+    ];
+    return coordinates.map(([name, point], index) => ({
+      name,
+      coordinates: point,
+      count: data.mapCities[index].count,
+    })).concat(data.mapLocations);
+  }
+
+  function renderDemoWorldMap() {
+    if (demoMapResizeObserver) demoMapResizeObserver.disconnect();
+    const map = document.getElementById("demoWorldMap");
+    if (!map) return;
+    const tooltip = document.getElementById("demoMapTooltip");
+    const mapDataUrl = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+    const locations = getDemoMapLocations();
+    const showTooltip = (location, x, y) => {
+      if (!tooltip) return;
+      demoMapTooltipLocation = location;
+      tooltip.textContent = location.name + " · " + location.count.toLocaleString("en-US") + " users";
+      tooltip.hidden = false;
+      const maxX = Math.max(tooltip.offsetWidth / 2, map.clientWidth - tooltip.offsetWidth / 2 - 8);
+      tooltip.style.left = Math.max(tooltip.offsetWidth / 2 + 8, Math.min(maxX, x)) + "px";
+      tooltip.style.top = Math.max(34, y) + "px";
+    };
+    const hideTooltip = () => {
+      demoMapTooltipLocation = null;
+      if (tooltip) tooltip.hidden = true;
+    };
+    const drawMap = (topology) => {
+      if (mode !== "demo" || !document.getElementById("demoWorldMap")) return;
+      const d3 = window.d3;
+      const countryFeatures = window.topojson.feature(topology, topology.objects.countries);
+      const width = map.clientWidth || 900;
+      const height = Math.max(180, Math.min(280, Math.round(width * 0.48)));
+      map.style.height = height + "px";
+      const projection = d3.geoNaturalEarth1().fitExtent([[10, 10], [width - 10, height - 10]], countryFeatures);
+      const path = d3.geoPath(projection);
+      const svg = d3.select(map).html("").append("svg")
+        .attr("viewBox", "0 0 " + width + " " + height)
+        .attr("preserveAspectRatio", "xMidYMid meet")
+        .attr("role", "img")
+        .attr("aria-label", "World map showing mock audience locations");
+      svg.append("g").attr("aria-hidden", "true")
+        .selectAll("path").data(countryFeatures.features).join("path")
+        .attr("class", "country")
+        .attr("d", path);
+      const markers = svg.append("g").attr("class", "demo-map-markers")
+        .selectAll(".demo-map-marker").data(locations, (location) => location.name).join("g")
+        .attr("class", "demo-map-marker")
+        .attr("role", "img")
+        .attr("tabindex", 0)
+        .attr("aria-label", (location) => location.name + ", " + location.count.toLocaleString("en-US") + " users")
+        .attr("transform", (location) => {
+          const [x, y] = projection(location.coordinates);
+          return "translate(" + x + "," + y + ")";
+        });
+      markers.append("circle").attr("class", "map-pulse").attr("r", 5);
+      markers.append("circle").attr("class", "map-dot").attr("r", 2.8);
+      markers.append("title").text((location) => location.name + " · " + location.count.toLocaleString("en-US") + " users");
+      markers
+        .on("mouseenter", (event, location) => {
+          const bounds = map.getBoundingClientRect();
+          showTooltip(location, event.clientX - bounds.left, event.clientY - bounds.top);
+        })
+        .on("mousemove", (event, location) => {
+          const bounds = map.getBoundingClientRect();
+          showTooltip(location, event.clientX - bounds.left, event.clientY - bounds.top);
+        })
+        .on("mouseleave", hideTooltip)
+        .on("focus", (event, location) => {
+          const [x, y] = projection(location.coordinates);
+          showTooltip(location, x, y);
+        })
+        .on("blur", hideTooltip);
+    };
+    const showMapError = (error) => {
+      if (mode !== "demo" || !document.getElementById("demoWorldMap")) return;
+      console.error("Unable to load the demo world map.", error);
+      map.innerHTML = '<div class="demo-map-loading" role="status">Map data could not be loaded. <button type="button" class="demo-map-retry">Retry</button></div>';
+      map.querySelector(".demo-map-retry").addEventListener("click", () => {
+        demoWorldTopologyPromise = null;
+        renderDemoWorldMap();
+      });
+    };
+    if (!window.d3 || !window.topojson) {
+      showMapError(new Error("Map rendering libraries are unavailable."));
+      return;
+    }
+    if (!demoWorldTopologyPromise) {
+      demoWorldTopologyPromise = fetch(mapDataUrl, { cache: "force-cache" }).then((response) => {
+        if (!response.ok) throw new Error("World map data request failed with status " + response.status + ".");
+        return response.json();
+      }).catch((error) => {
+        demoWorldTopologyPromise = null;
+        throw error;
+      });
+    }
+    demoWorldTopologyPromise.then((topology) => {
+      if (mode !== "demo" || !document.getElementById("demoWorldMap")) return;
+      drawMap(topology);
+      demoMapResizeObserver = new ResizeObserver(drawMap.bind(null, topology));
+      demoMapResizeObserver.observe(map);
+    }).catch(showMapError);
+  }
+
+  function updateDemoWorldMapMarkers() {
+    const map = document.getElementById("demoWorldMap");
+    if (!map || !window.d3 || !demoAdvancedData) return;
+    const locations = getDemoMapLocations();
+    window.d3.select(map).selectAll(".demo-map-marker")
+      .data(locations, (location) => location.name)
+      .attr("aria-label", (location) => location.name + ", " + location.count.toLocaleString("en-US") + " users")
+      .select("title")
+      .text((location) => location.name + " · " + location.count.toLocaleString("en-US") + " users");
+    if (demoMapTooltipLocation) {
+      const location = locations.find((candidate) => candidate.name === demoMapTooltipLocation.name);
+      if (location) {
+        demoMapTooltipLocation = location;
+        const tooltip = document.getElementById("demoMapTooltip");
+        if (tooltip) tooltip.textContent = location.name + " · " + location.count.toLocaleString("en-US") + " users";
+      }
+    }
   }
 
   function advanceDemoAdvancedMetrics() {
@@ -317,6 +450,9 @@
     data.mapCountries.forEach((country) => {
       country.count = Math.max(20, country.count + demoRandomInteger(-75, 90));
     });
+    data.mapLocations.forEach((location) => {
+      location.count = Math.max(5, location.count + demoRandomInteger(-20, 25));
+    });
     const counters = {
       dau: data.dau.toLocaleString("en-US"),
       wau: data.wau.toLocaleString("en-US"),
@@ -334,7 +470,7 @@
         element.classList.add("demo-counter-tick");
       });
     });
-    document.querySelectorAll(".demo-city-list li").forEach((element, index) => {
+    document.querySelectorAll(".demo-top-city-list li").forEach((element, index) => {
       const city = data.mapCities[index];
       if (city) element.querySelector("strong").textContent = city.count.toLocaleString("en-US");
     });
@@ -342,6 +478,7 @@
       const country = data.mapCountries[index];
       if (country) element.querySelector("strong").textContent = country.count.toLocaleString("en-US");
     });
+    updateDemoWorldMapMarkers();
     document.querySelectorAll("[data-demo-event-index]").forEach((element) => {
       const count = data.eventCounts[Number(element.dataset.demoEventIndex)];
       if (count !== undefined) element.textContent = count.toLocaleString("en-US");
@@ -490,6 +627,13 @@
 
   async function setAnalyticsMode(nextMode) {
     modeSelectionVersion += 1;
+    if (nextMode !== "demo") {
+      stopDemoTimers();
+      if (demoMapResizeObserver) {
+        demoMapResizeObserver.disconnect();
+        demoMapResizeObserver = null;
+      }
+    }
     if (nextMode === "demo") {
       mode = "demo";
       stopRefresh();
@@ -507,7 +651,6 @@
       showLogin("Sign in with an administrator account to load real analytics.");
       return;
     }
-    stopDemoTimers();
     mode = "real";
     const requestVersion = modeSelectionVersion;
     updateModeControls();
@@ -686,6 +829,7 @@
 
     if (mode === "demo") {
       document.getElementById("dashboardGrid").insertAdjacentHTML("beforeend", renderDemoAdvancedDashboard());
+      renderDemoWorldMap();
       document.getElementById("demoReplayToggle").addEventListener("click", (event) => {
         const button = event.currentTarget;
         const playing = button.getAttribute("aria-pressed") !== "true";
@@ -1392,7 +1536,6 @@
   document.getElementById("analyticsModeToggle").addEventListener("click", () => {
     setAnalyticsMode(mode === "demo" ? "real" : "demo");
   });
-  document.getElementById("demoPreviewButton").addEventListener("click", () => setAnalyticsMode("demo"));
   document.getElementById("logoutButton").addEventListener("click", logout);
   document.getElementById("refreshButton").addEventListener("click", () => {
     refreshReport();
